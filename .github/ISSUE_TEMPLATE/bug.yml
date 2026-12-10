@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for telling me. Please leave out keys, passwords and anything from your own accounts.
 
-        Found a security problem? Don't write it here. [Tell me privately](https://github.com/radomird/origaitv-os/security/advisories/new) instead.
+        Found a security problem? Don't write it here. [Tell me privately](https://github.com/djfishe/origaitv-os/security/advisories/new) instead.
 
   - type: textarea
     id: happened

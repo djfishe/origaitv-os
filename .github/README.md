@@ -81,7 +81,7 @@ I built it because I wanted a TV I could just ask for things, and one I could ch
 
 ### Good for games
 
-- **Every gaming platform Omarchy has.** Steam, RetroArch, Moonlight and the rest: [the list is in origaitv-apps](https://github.com/radomird/origaitv-apps#games). Pick them in setup, or later in _Settings > Home and apps > Games_. A few are made for a computer, so they need a mouse and keyboard.
+- **Every gaming platform Omarchy has.** Steam, RetroArch, Moonlight and the rest: [the list is in origaitv-apps](https://github.com/djfishe/origaitv-apps#games). Pick them in setup, or later in _Settings > Home and apps > Games_. A few are made for a computer, so they need a mouse and keyboard.
 - **Full screen, and still there when you come back.** Steam opens in Big Picture. Go back to home and your game keeps running, even if the TV goes off.
 - **Games you ask for.** "Make me a puzzle game."
 - **A place for games on home.** In Glass and Cinema it's a row named Games, with your gaming platforms and the games you've made. In Terminal each game is a tile of its own.
@@ -90,7 +90,7 @@ I built it because I wanted a TV I could just ask for things, and one I could ch
 
 ### Your shows, films, photos and music
 
-- **Six streaming apps,** three now and three coming soon. You sign in from your phone, on the service's own page. [The list is in origaitv-apps](https://github.com/radomird/origaitv-apps#what-you-get).
+- **Six streaming apps,** three now and three coming soon. You sign in from your phone, on the service's own page. [The list is in origaitv-apps](https://github.com/djfishe/origaitv-apps#what-you-get).
 - **Your own servers.** Jellyfin, Plex and Immich show up in a list, found on your network, with no address to type. So do shared folders on a network drive.
 - **Music** from your own files: on the box, a USB drive or a network folder.
 - **New this week** on the apps you have, and whether your show has a new episode yet. Pick a title and its app opens on that title's own page. It needs a key from your own TMDB account.
@@ -100,7 +100,7 @@ I built it because I wanted a TV I could just ask for things, and one I could ch
 
 A few things I'd want to know first:
 
-- **Streaming won't be 4K.** The TV's own screens are, on a 4K TV. But the streaming apps play in a browser on Linux, and the services hold that to somewhere between SD and 1080p, with no HDR. If an app only plays in SD, [its entry in origaitv-apps](https://github.com/radomird/origaitv-apps#what-you-get) says so.
+- **Streaming won't be 4K.** The TV's own screens are, on a 4K TV. But the streaming apps play in a browser on Linux, and the services hold that to somewhere between SD and 1080p, with no HDR. If an app only plays in SD, [its entry in origaitv-apps](https://github.com/djfishe/origaitv-apps#what-you-get) says so.
 - **Asking and making need an AI you already pay for.** Sign in with your Claude, ChatGPT or Grok plan during setup, or later in _Settings > AI_. Or add an API key: Claude, ChatGPT, Gemini, Grok and Muse all take one. It works for both as soon as it's connected. Everything else works without an AI.
 - **You pick the model.** _Settings > AI_ has one for asking and one for building, and you can pick another for each app before it's made. If you signed in with a plan, it also shows how much of the plan you've used, in %.
 - **It has no voice of its own.** Answers show on the TV. If you add an API key for an AI that has a voice (ChatGPT, Gemini or Grok), it says them too.
@@ -116,7 +116,7 @@ You'll need:
 - your phone
 - a keyboard, just long enough to tell the box to start from the stick
 
-1. Download the ISO from [origai.tv/download](https://origai.tv/download). It's always the newest release. Until 1.0 is out, that's a release candidate. Right now it's 1.0.0-rc7 (`origaitv-1.0.0-rc7-x86_64.iso`, about 6.8 GB). Want to be sure the download is mine? origai.tv shows its checksum, and [origaitv-iso's README](https://github.com/radomird/origaitv-iso#getting-the-iso) has the four commands that check it.
+1. Download the ISO from [origai.tv/download](https://origai.tv/download). It's always the newest release. Until 1.0 is out, that's a release candidate. Right now it's 1.0.0-rc7 (`origaitv-1.0.0-rc7-x86_64.iso`, about 6.8 GB). Want to be sure the download is mine? origai.tv shows its checksum, and [origaitv-iso's README](https://github.com/djfishe/origaitv-iso#getting-the-iso) has the four commands that check it.
 2. Write it to the stick with [balenaEtcher](https://etcher.balena.io/) on a Mac or Windows, or [caligula](https://github.com/ifd3f/caligula) on Linux.
 3. Start the box from the stick. On my NUC that's F10 as it powers on. Omarchy needs Secure Boot off, so turn it off in your box's firmware first if it's on. [Omarchy's manual](../manual/02-getting-started.md) has more on that.
 4. The TV shows a code. Scan it with your phone, pick the disk and tap "Erase and install". No phone to hand? Pick the disk with the keyboard and press Enter.
@@ -143,7 +143,7 @@ After that:
 | --- | --- | --- |
 | Intel NUC8i5BEH, on a 4K TV | 1.0 release candidates | It's the box I build OrigaiTV on. Home is in 4K, and setup says "light games". |
 
-Tried it on another box? [Tell me how it went](https://github.com/radomird/origaitv-os/issues/new?template=box-report.yml) and I'll add it here.
+Tried it on another box? [Tell me how it went](https://github.com/djfishe/origaitv-os/issues/new?template=box-report.yml) and I'll add it here.
 
 ## Questions
 
@@ -151,7 +151,7 @@ Tried it on another box? [Tell me how it went](https://github.com/radomird/origa
 
 **Do I need an AI subscription?** Only to ask for things and to make apps. The remote, your apps, profiles and everything else work without one.
 
-**Which streaming services does it have?** Six: three now, and three coming soon. The list, and what each app can do, is in [origaitv-apps](https://github.com/radomird/origaitv-apps#what-you-get).
+**Which streaming services does it have?** Six: three now, and three coming soon. The list, and what each app can do, is in [origaitv-apps](https://github.com/djfishe/origaitv-apps#what-you-get).
 
 **The edges of the picture are cut off. Can I fix that?** Yes. Many TVs zoom in a little. Fit to screen keeps everything inside a margin you set, in setup or in _Settings > Appearance_. If your TV has a setting to turn that zoom off (it's often called overscan), turning it off gives you the whole screen back.
 
@@ -161,7 +161,7 @@ Tried it on another box? [Tell me how it went](https://github.com/radomird/origa
 
 **How is it different from OmarchyTV?** [OmarchyTV](https://github.com/piermark/omarchytv) by Marco Porro is a home screen in Omarchy's style for the TV you already have, on Android TV, Google TV and LG webOS. OrigaiTV is a whole OS on a box of its own, so it doesn't depend on what your TV runs. They'd get along fine: OmarchyTV on the TV, OrigaiTV on one of its HDMI inputs.
 
-**Something's broken. Where do I say so?** [Open an issue](https://github.com/radomird/origaitv-os/issues/new/choose). For a security problem, please [tell me privately](https://github.com/radomird/origaitv-os/security/advisories/new) first.
+**Something's broken. Where do I say so?** [Open an issue](https://github.com/djfishe/origaitv-os/issues/new/choose). For a security problem, please [tell me privately](https://github.com/djfishe/origaitv-os/security/advisories/new) first.
 
 ## Coming soon
 
@@ -172,7 +172,7 @@ Tried it on another box? [Tell me how it went](https://github.com/radomird/origa
 
 OrigaiTV is free and open source. If it's useful to you and you'd like to help, you can [chip in through Stripe](https://buy.stripe.com/7sY4gzeMjdZs1oo7Wbgfu00) and pick the amount yourself. The checkout will say Indie AI Labs: that's where I build it.
 
-A star helps too, and so does [telling me how it ran on your box](https://github.com/radomird/origaitv-os/issues/new?template=box-report.yml).
+A star helps too, and so does [telling me how it ran on your box](https://github.com/djfishe/origaitv-os/issues/new?template=box-report.yml).
 
 ## How it works
 
@@ -204,9 +204,9 @@ The repos:
 | Repo | What it is |
 | --- | --- |
 | `origaitv-os` (this one) | The TV OS itself |
-| [`origaitv-iso`](https://github.com/radomird/origaitv-iso) | The USB installer |
-| [`origaitv-apps`](https://github.com/radomird/origaitv-apps) | The apps that come with it |
-| [`origaitv-pkgs`](https://github.com/radomird/origaitv-pkgs) | The packages your box updates from |
+| [`origaitv-iso`](https://github.com/djfishe/origaitv-iso) | The USB installer |
+| [`origaitv-apps`](https://github.com/djfishe/origaitv-apps) | The apps that come with it |
+| [`origaitv-pkgs`](https://github.com/djfishe/origaitv-pkgs) | The packages your box updates from |
 
 ## Powered by Omarchy
 
@@ -222,4 +222,4 @@ The films in the pictures are the Blender Foundation's open movies ([studio.blen
 
 ## Trademarks
 
-Steam, RetroArch, Moonlight, Jellyfin, Immich and Plex are trademarks of their owners. So are the AI products named above, and the names and logos of the [streaming apps](https://github.com/radomird/origaitv-apps#what-you-get) and the [other gaming platforms](https://github.com/radomird/origaitv-apps#games). I only name them to say what OrigaiTV works with. OrigaiTV isn't made or endorsed by any of them, and the code for the streaming apps is in `origaitv-apps`, not in this repo.
+Steam, RetroArch, Moonlight, Jellyfin, Immich and Plex are trademarks of their owners. So are the AI products named above, and the names and logos of the [streaming apps](https://github.com/djfishe/origaitv-apps#what-you-get) and the [other gaming platforms](https://github.com/djfishe/origaitv-apps#games). I only name them to say what OrigaiTV works with. OrigaiTV isn't made or endorsed by any of them, and the code for the streaming apps is in `origaitv-apps`, not in this repo.

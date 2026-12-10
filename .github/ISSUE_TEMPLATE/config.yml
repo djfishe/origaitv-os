@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: A security problem
-    url: https://github.com/radomird/origaitv-os/security/advisories/new
+    url: https://github.com/djfishe/origaitv-os/security/advisories/new
     about: Please tell me privately first, not in a public issue.
   - name: Something on Omarchy's desktop
     url: https://github.com/omacom/omarchy/issues
