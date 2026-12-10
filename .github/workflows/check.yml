@@ -1,0 +1,511 @@
+name: Check
+
+# OrigaiTV's fast gates (ADR-019, layers 1 and 2) on every pull request and every
+# push to origaitv: Omarchy's files unchanged since .github/omarchy-base, no em
+# dashes, no secrets, no service automation, no owner in code, shellcheck,
+# OrigaiTV's unit tests, and Omarchy's own tests no worse than at the base.
+# A pull request that changes how the box installs, boots, migrates or drives
+# the screen, or comes with a branch of origaitv-iso or origaitv-pkgs, also gets
+# the image layer (layer 5) once it's ready for review, and so does one with
+# the "image" label (ADR-074). Other workflows reuse it.
+
+on:
+  pull_request:
+    # ready_for_review: a draft gets no image layer, so marking it ready is
+    # what starts its one full run. labeled: adding the "image" label asks
+    # for the image layer by hand, on a draft too, and adding it again runs
+    # it again. Marking it ready and any other label run the gates again too,
+    # which is harmless: skipping them would let the event mark a red pull
+    # request's checks as skipped.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  push:
+    branches: [origaitv]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: "Lint, secrets and house rules"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      # Full history with every file, in one download. The secrets scan reads
+      # every OrigaiTV commit since the Omarchy base, and a blobless clone made
+      # it fetch each file on its own, which outgrew the time limit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install shellcheck and gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          type -P shellcheck >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq shellcheck; }
+          curl -fsSLo /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
+          shellcheck --version | head -2
+          gitleaks version
+
+      - name: The fast gate
+        run: bin/origaitv-check --ci --fetch-base
+
+      - name: The gate catches what it should
+        run: test/origaitv/policy/check-test.sh --ci
+
+  # What a pull request touches, so it only waits for the checks that cover
+  # it. Lint, secrets and house rules always run. A pull request that only
+  # changes OrigaiTV's README, its agent rules (.claude/) or the image and
+  # nightly workflows skips the unit, contract and screen tests too. One that touches
+  # only OrigaiTV's own folders skips Omarchy's own tests, which read bin/,
+  # install/, migrations/, default/, shell/, themes/ and every .service and
+  # .conf file. A push to origaitv runs everything, so a skip that was wrong
+  # shows up right after the merge. A skipped job counts as passed for the
+  # ruleset, so the jobs below run unless this says "false": if this job
+  # fails, everything runs.
+  areas:
+    name: "What does this change touch?"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.areas.outputs.code }}
+      omarchy: ${{ steps.areas.outputs.omarchy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: areas
+        run: |
+          code=true
+          omarchy=true
+          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
+            # The checkout is the pull request merged into its base, so its
+            # first parent is the base.
+            mapfile -t files < <(git diff --name-only HEAD^1 HEAD)
+            code=false
+            omarchy=false
+            for file in "${files[@]}"; do
+              # Docs and agent rules nothing reads as code. Other Markdown
+              # can be: the builder's prompts are, and so are Omarchy's skills.
+              case $file in
+                .claude/* | .github/README.md | .github/SECURITY.md) ;;
+                .github/workflows/image.yml | .github/workflows/nightly.yml | .github/workflows/evals.yml | .github/workflows/record.yml) ;;
+                *) code=true ;;
+              esac
+              case $file in
+                *.service | *.conf | .github/omarchy-* | .github/workflows/check.yml | test/origaitv/omarchy-tests) omarchy=true ;;
+                .claude/* | .github/* | daemon/* | launcher/* | setup/* | companion-web/* | apps/* | builder/* | branding/* | session/* | test/origaitv/*) ;;
+                *) omarchy=true ;;
+              esac
+            done
+            echo "Changed: ${#files[@]} files."
+          fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+          echo "omarchy=$omarchy" >>"$GITHUB_OUTPUT"
+          if [[ $code == false ]]; then
+            echo "Only docs, agent rules or the image workflows changed, so the unit, contract, screen and Omarchy tests don't run." >>"$GITHUB_STEP_SUMMARY"
+          elif [[ $omarchy == false ]]; then
+            echo "Only OrigaiTV's own folders changed, so Omarchy's own tests don't run." >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+  unit:
+    name: "Unit tests"
+    needs: areas
+    if: ${{ !cancelled() && needs.areas.outputs.code != 'false' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --version
+      # Music reads tags and covers with ffprobe and ffmpeg, as the box does.
+      - name: ffmpeg, for the Music tests
+        uses: ./.github/actions/debs
+        with:
+          packages: ffmpeg
+          command: ffprobe
+          name: ffmpeg
+      # Lua runs the TV session's monitor lines (session/hypr.lua) against a
+      # stand-in Hyprland. Kept in the cache too, so the job doesn't need
+      # Ubuntu's mirror each run.
+      - name: Lua, for the TV session's config
+        uses: ./.github/actions/debs
+        with:
+          packages: lua5.4
+          command: lua5.4
+          name: lua
+      - name: The daemon's TypeScript type-checks
+        run: test/origaitv/types
+      - name: bubblewrap, which each app's worker runs in
+        run: type -P bwrap >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq bubblewrap; }
+      - name: Can bubblewrap start a sandbox here?
+        # Only says which, so the log shows whether the sandbox's own tests
+        # ran or were skipped.
+        run: bwrap --unshare-all --ro-bind / / true && echo "bubblewrap works here" || echo "bubblewrap is refused here"
+      - run: test/origaitv/unit/run
+
+  contract:
+    name: "Each app against its recorded replies"
+    needs: areas
+    if: ${{ !cancelled() && needs.areas.outputs.code != 'false' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Music's fixture folder is read with ffprobe and ffmpeg, as on the box.
+      - name: ffmpeg, for Music's fixture folder
+        uses: ./.github/actions/debs
+        with:
+          packages: ffmpeg
+          command: ffprobe
+          name: ffmpeg
+      - name: bubblewrap, which each app's worker runs in
+        run: type -P bwrap >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq bubblewrap; }
+      - name: Can bubblewrap start a sandbox here?
+        # Only says which, so the log shows whether the sandbox's own tests
+        # ran or were skipped.
+        run: bwrap --unshare-all --ro-bind / / true && echo "bubblewrap works here" || echo "bubblewrap is refused here"
+      - name: The built-ins and the test apps, each in its own worker, with its page in Chromium
+        run: test/origaitv/contract/run
+
+  ui:
+    name: "TV and phone screens in Chromium"
+    needs: areas
+    if: ${{ !cancelled() && needs.areas.outputs.code != 'false' }}
+    runs-on: ubuntu-26.04
+    # The screens take about 15 minutes on a runner now, with every screen's
+    # words walked in each look, theme and size.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: bubblewrap, which each app's worker runs in
+        run: type -P bwrap >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq bubblewrap; }
+      - name: Can bubblewrap start a sandbox here?
+        # Only says which, so the log shows whether the sandbox's own tests
+        # ran or were skipped.
+        run: bwrap --unshare-all --ro-bind / / true && echo "bubblewrap works here" || echo "bubblewrap is refused here"
+      - name: The launcher, in a headless Chromium at 1920 × 1080
+        run: test/origaitv/ui/run
+
+  omarchy-tests:
+    name: "Omarchy's own tests, no new failures"
+    needs: areas
+    if: ${{ !cancelled() && needs.areas.outputs.omarchy != 'false' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      # On Arch, where Omarchy runs, as an ordinary user. Nothing here has a
+      # desktop, so the tests that need one fail at the base too; the script
+      # only fails on a test that gets worse.
+      - name: Run Omarchy's suites at the base and here
+        run: |
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/archlinux/archlinux:latest bash -euo pipefail -c '
+            sed -i "1i Server = https://mirror.omarchy.org/\$repo/os/\$arch" /etc/pacman.d/mirrorlist
+            for attempt in 1 2 3; do
+              pacman -Syu --noconfirm --needed git jq nodejs lua python ripgrep fd perl diffutils which >/dev/null && break
+              [ "$attempt" -lt 3 ] || { echo "::error::the test container could not install its tools"; exit 1; }
+              sleep 15
+            done
+            useradd -m tester
+            cp -r /src /home/tester/origaitv-os
+            chown -R tester /home/tester/origaitv-os
+            cd /home/tester/origaitv-os
+            setpriv --reuid=tester --regid=tester --init-groups env HOME=/home/tester bash -c "
+              git config --global --add safe.directory /home/tester/origaitv-os
+              test/origaitv/omarchy-tests
+            "
+          '
+
+  # ADR-019: install/, system/, config/hypr/, migrations/ and the TV session
+  # (session/) change how the box installs, boots and draws, and the screen
+  # daemon's files that drive Hyprland and the input device do too, so a pull
+  # request touching them gets the image layer. The rest of daemon/, the
+  # launcher and the apps are covered by layers 2 to 4, and by the nightly
+  # run, which runs the whole image layer every night, as origaitv-iso does on
+  # every release tag. Not a fork's, which gets no signing key, and not a
+  # sync pull request, which omarchy-sync.yml already runs the image layer
+  # for.
+  #
+  # A change that needs new image checks or a new PKGBUILD goes in a branch
+  # of the same name in origaitv-iso or origaitv-pkgs, and the image layer uses
+  # those when they're there, so the three are tested together before any
+  # of them merges. Such a pull request always gets the image layer, and
+  # origaitv-iso's pull request skips its own ISO run for it, so the pair is
+  # tested once, here.
+  #
+  # ADR-074: a draft gets none of it. Marking the pull request ready starts
+  # the one full run, and each push after that runs it again. The "image"
+  # label asks for it by hand, on a draft too.
+  changes:
+    name: "Does this need a VM test?"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.paths.outputs.image }}
+      iso-ref: ${{ steps.pair.outputs.iso-ref }}
+      pkgs-ref: ${{ steps.pair.outputs.pkgs-ref }}
+      from-disk: ${{ steps.disk.outputs.from-disk }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The branches of origaitv-iso and origaitv-pkgs that come with this
+      # change, or their default branches, each pinned to the commit it's at
+      # now. Every job of the VM test then builds the same commits, even if a
+      # branch moves while it runs, and the summary says which they were.
+      - name: This change's branches in origaitv-iso and origaitv-pkgs
+        id: pair
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          paired=false
+          for repo in iso pkgs; do
+            default=origaitv
+            [[ $repo == pkgs ]] && default=main
+            heads=$(git ls-remote --heads "https://github.com/$OWNER/origaitv-$repo.git")
+            branch=$HEAD_REF
+            sha=$(awk -v ref="refs/heads/$branch" '$2 == ref { print $1 }' <<<"$heads")
+            if [[ -n $sha ]]; then
+              paired=true
+            else
+              branch=$default
+              sha=$(awk -v ref="refs/heads/$branch" '$2 == ref { print $1 }' <<<"$heads")
+            fi
+            echo "$repo-branch=$branch" >>"$GITHUB_OUTPUT"
+            echo "$repo-ref=${sha:-$branch}" >>"$GITHUB_OUTPUT"
+          done
+          echo "paired=$paired" >>"$GITHUB_OUTPUT"
+      - name: Decide, and say why
+        id: paths
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          OWNER: ${{ github.repository_owner }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'image') }}
+          PAIRED: ${{ steps.pair.outputs.paired }}
+          ISO_BRANCH: ${{ steps.pair.outputs.iso-branch }}
+          ISO_REF: ${{ steps.pair.outputs.iso-ref }}
+          PKGS_BRANCH: ${{ steps.pair.outputs.pkgs-branch }}
+          PKGS_REF: ${{ steps.pair.outputs.pkgs-ref }}
+        run: |
+          paths=(install/ system/ config/hypr/ migrations/ session/ daemon/screen.ts daemon/hyprland.ts daemon/input.py)
+          where="install/, system/, config/hypr/, migrations/, session/ or the screen daemon's Hyprland and input files"
+          # The checkout is the pull request merged into its base, so its
+          # first parent is the base.
+          changed=$(git diff --name-only HEAD^1 HEAD -- "${paths[@]}")
+          # What would ask for the image layer once it's ready.
+          needs=()
+          [[ -n $changed ]] && needs+=("it changes these under $where: $(paste -sd ' ' <<<"$changed")")
+          [[ $PAIRED == "true" ]] && needs+=("it comes with a branch of the same name in origaitv-iso or origaitv-pkgs")
+          need=$(printf '%s, and ' "${needs[@]}")
+          need=${need%, and }
+          image=false
+          if [[ $HEAD_REPO != "$GITHUB_REPOSITORY" ]]; then
+            why="it's from a fork, which gets no signing key"
+            PAIRED=false
+          elif [[ $HEAD_REF == omarchy-sync/* ]]; then
+            why="it's an Omarchy sync, and omarchy-sync.yml runs the image layer for it"
+            PAIRED=false
+          elif [[ $LABELED == "true" ]]; then
+            image=true
+            because="it has the image label"
+          elif [[ -z $need ]]; then
+            why="nothing under $where changed, it has no branch in origaitv-iso or origaitv-pkgs, and it doesn't have the image label. Tonight's nightly run will check it once it's merged"
+          elif [[ $DRAFT == "true" ]]; then
+            why="it's a draft. It will run when the pull request is marked ready, because $need. The image label runs it on a draft"
+          else
+            image=true
+            because=$need
+          fi
+          echo "image=$image" >>"$GITHUB_OUTPUT"
+          {
+            if [[ $image == true ]]; then
+              echo "The image layer runs: $because."
+            else
+              echo "No image layer, because $why."
+            fi
+            if [[ $PAIRED == "true" ]]; then
+              echo
+              echo "- origaitv-iso: \`$ISO_BRANCH\` at [\`${ISO_REF::7}\`](https://github.com/$OWNER/origaitv-iso/commit/$ISO_REF)."
+              echo "- origaitv-pkgs: \`$PKGS_BRANCH\` at [\`${PKGS_REF::7}\`](https://github.com/$OWNER/origaitv-pkgs/commit/$PKGS_REF)."
+            fi
+            if [[ $PAIRED == "true" && $image == true ]]; then
+              echo
+              echo "A push to only the origaitv-iso or origaitv-pkgs branch doesn't start this again. After one, rerun this Check run, so the VM test builds the new commit."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+          # origaitv-iso's pull request reads this to say whether this run
+          # builds its commit.
+          if [[ $PAIRED == "true" && $image == true ]]; then
+            echo "::notice title=Paired branches::The VM test builds origaitv-iso $ISO_REF ($ISO_BRANCH) and origaitv-pkgs $PKGS_REF ($PKGS_BRANCH)."
+          fi
+      # Most changes start from the box the nightly run installed, with this
+      # change's packages put on it, which saves building an ISO and
+      # installing it (Q100). A change to what the installer does, or to the
+      # image layer itself, gets a fresh install, as the nightly run and
+      # origaitv-iso's pull requests always do.
+      - id: disk
+        if: steps.paths.outputs.image == 'true'
+        env:
+          PAIRED: ${{ steps.pair.outputs.paired }}
+        run: |
+          paths=(install/ config/ branding/ .github/workflows/image.yml .github/workflows/nightly.yml)
+          changed=$(git diff --name-only HEAD^1 HEAD -- "${paths[@]}")
+          from=false
+          if [[ $PAIRED == "true" ]]; then
+            why="it comes with a branch of origaitv-iso or origaitv-pkgs, which can change the install"
+          elif [[ -n $changed ]]; then
+            why="it changes what the installer or the image layer does: $(paste -sd ' ' <<<"$changed")"
+          else
+            from=true
+          fi
+          echo "from-disk=$from" >>"$GITHUB_OUTPUT"
+          if [[ $from == true ]]; then
+            echo "It starts from the box the nightly run installed, with this change's packages put on it." >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "It builds the ISO and installs it, because $why." >>"$GITHUB_STEP_SUMMARY"
+          fi
+  image:
+    name: VM test
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    # image.yml asks for contents: write, for the nightly run's tested.json.
+    # A pull request's run never publishes it. actions: write lets its last
+    # job delete the run's box once the checks are done.
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/image.yml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      iso-ref: ${{ needs.changes.outputs.iso-ref }}
+      pkgs-ref: ${{ needs.changes.outputs.pkgs-ref }}
+      packages: build
+      update-test: true
+      from-disk: ${{ needs.changes.outputs.from-disk == 'true' }}
+      own-repo: true
+    # No secrets: a pull request's packages are signed with a throwaway key
+    # made in the run (image.yml).
+
+  report:
+    name: "Which acceptance checks passed"
+    if: always()
+    needs: [policy, unit, contract, ui, omarchy-tests]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Report
+        env:
+          POLICY: ${{ needs.policy.result }}
+          UNIT: ${{ needs.unit.result }}
+          CONTRACT: ${{ needs.contract.result }}
+          UI: ${{ needs.ui.result }}
+        run: |
+          case "$POLICY" in
+            success) s04="pass (no Omarchy file edited; the logo is checked in origaitv-iso)" ;;
+            *) s04="fail (layer 1: $POLICY)" ;;
+          esac
+          # A change that touches none of their code skips the unit, contract
+          # and screen tests (the areas job), and says so here.
+          if [[ $UNIT == "skipped" && $CONTRACT == "skipped" && $UI == "skipped" ]]; then
+            ids=(S0.6 S0.7 S2.1 S2.2 S2.3 S2.4 S2.5 S2.6 S2.7 S2.12 S2.13 S2.18 S2.19 S3.1 S3.3 S3.6 S3.8 S3.9 S3.10 S4.2 S4.7 S4.8 S4.10 S6.9 S7.3 S7.5)
+            args=("S0.4=$s04")
+            for id in "${ids[@]}"; do
+              args+=("$id=not run (this change touches nothing it checks)")
+            done
+            test/origaitv/report check "${args[@]}" >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          case "$UNIT" in
+            success)
+              s06="pass (unit: the sync's decisions; the live sync runs in omarchy-sync)"
+              s07="pass (unit: holding back; the live check runs in nightly)"
+              s21="pass (unit: origaitv app install from a signed test index)"
+              s22="pass (unit: origaitv app validate)"
+              s69="pass (layer 2: recorded builds through the real harness: each step offered only its tools, writes and reads outside it refused, a step that doesn't do its part ends the build, and no recipe means a plan first)"
+              ;;
+            *) s06="fail (layer 2: $UNIT)"; s07="fail (layer 2: $UNIT)"; s21="fail (layer 2: $UNIT)"; s22="fail (layer 2: $UNIT)"; s69="fail (layer 2: $UNIT)" ;;
+          esac
+          case "$UI" in
+            success)
+              s23="pass (layer 4: every tile reached with the arrows)"
+              s24="pass (layer 4: a dragged tile lands where it was dropped and is still there after the daemon starts again; the image layer reboots)"
+              s25="pass (layer 4: +/-, the corner and the size bar give only the app's sizes)"
+              s26="pass (layer 4: covered tiles move to the next free cells; no room can't be picked)"
+              s27="pass (layer 4: no tier on tiles; details say who made each app)"
+              s212="pass (layers 2 and 4: the check, Settings → Updates, What's new and Install now)"
+              s213="pass (layer 4: one toast per release, and the bar's notice)"
+              ;;
+            *)
+              s23="fail (layer 4: $UI)"; s24="fail (layer 4: $UI)"; s25="fail (layer 4: $UI)"; s26="fail (layer 4: $UI)"; s27="fail (layer 4: $UI)"
+              s212="fail (layer 4: $UI)"; s213="fail (layer 4: $UI)"
+              ;;
+          esac
+          [[ $UNIT == "success" ]] || s212="fail (layer 2: $UNIT)"
+          if [[ $UNIT == "success" && $UI == "success" ]]; then
+            s33="pass (layers 2 and 4: a row within 10 s of an app opening, read from its page in Chromium; one row per viewer; the live box is the image layer's)"
+            s36="pass (layers 2 and 4: the fixture album in every format, from a folder, a USB stick and a share through stand-ins for udisks2, gvfs and mpv; the page and tiles in Chromium; the real stick and NAS are the NUC's)"
+            s38="pass (layers 2 and 4: MET's symbol and the wind to a scene, from recorded replies; the live tile is the image layer's and the NUC's)"
+            s39="pass (layers 2 and 4: today, tomorrow and seven days from recorded replies; the live tiles are the image layer's and the NUC's)"
+            s310="pass (layers 2 and 4: the medium continue tile from the ledger, drawn with how far in; an entry opens through playback.open)"
+            s218="pass (layers 2 and 4: each question, the 10 s countdown and Cancel in Chromium, none for a child or during an update; the screen daemon's guards, the polkit rules and the units' stop timeouts; the box going off is the image layer's)"
+            s219="pass (layers 2 and 4: full volume on each new default output, a level chosen in Settings kept for its output, the connected HDMI or DisplayPort output picked; Settings → Sound's rows in Chromium; the real sink is the image layer's)"
+            s42="pass (layers 2 and 4: a switch from the TV and from outside shows within a second; children's homes and the PIN's rules)"
+            s47="pass (layers 2 and 4: a tile moved on the phone's miniature grid moves on the TV within a second; the phone on the box's address is the image layer's)"
+            s48="pass (layers 2 and 4: the phone's update notice with What's new, and Install tonight past the PIN; the night's install is the update check's, as from the TV)"
+            s410="pass (layers 2 and 4: the TV's PIN pad on the phone within a second and its PIN doing what the TV asked; the keyboard, playback and the d-pad following the TV; each press shown and felt, quick taps unzoomed; real phones are the NUC's)"
+            s73="pass (layers 2 and 4: a route of none, an answer that doesn't fit the schema and a provider that doesn't answer each show i didn't get that or why on the TV and the phone, with nothing looked up or opened; Claude's own answers are layer 6's, and the spoken line comes with stage 8)"
+            s75="pass (layers 2 and 4: the bar on home in Chromium listening, with the words, thinking, each outcome and put away, the overlay's bar over an app, and none of the words in the daemon's files, log or answers; a real phone's dictation is the NUC's)"
+          else
+            s33="fail (layer 2: $UNIT, layer 4: $UI)"
+            s36="fail (layer 2: $UNIT, layer 4: $UI)"
+            s38="fail (layer 2: $UNIT, layer 4: $UI)"
+            s39="fail (layer 2: $UNIT, layer 4: $UI)"
+            s310="fail (layer 2: $UNIT, layer 4: $UI)"
+            s218="fail (layer 2: $UNIT, layer 4: $UI)"
+            s219="fail (layer 2: $UNIT, layer 4: $UI)"
+            s42="fail (layer 2: $UNIT, layer 4: $UI)"
+            s47="fail (layer 2: $UNIT, layer 4: $UI)"
+            s48="fail (layer 2: $UNIT, layer 4: $UI)"
+            s410="fail (layer 2: $UNIT, layer 4: $UI)"
+            s73="fail (layer 2: $UNIT, layer 4: $UI)"
+            s75="fail (layer 2: $UNIT, layer 4: $UI)"
+          fi
+          # S3.1 here is every app in this repo; the official apps and the
+          # private reference adapter run the same runner in their own repos.
+          if [[ $CONTRACT == "success" && $UNIT == "success" ]]; then
+            s31="pass (layer 3: the built-ins and the test apps, each against its fixtures; the official apps and the private reference adapter in their own repos once they exist)"
+          else
+            s31="fail (layer 3: $CONTRACT, layer 2: $UNIT)"
+          fi
+          test/origaitv/report check "S0.4=$s04" "S0.6=$s06" "S0.7=$s07" "S2.1=$s21" "S2.2=$s22" "S2.3=$s23" "S2.4=$s24" "S2.5=$s25" "S2.6=$s26" "S2.7=$s27" \
+            "S2.12=$s212" "S2.13=$s213" "S2.18=$s218" "S2.19=$s219" "S3.1=$s31" "S3.3=$s33" "S3.6=$s36" "S3.8=$s38" "S3.9=$s39" "S3.10=$s310" \
+            "S4.2=$s42" "S4.7=$s47" "S4.8=$s48" "S4.10=$s410" "S6.9=$s69" "S7.3=$s73" "S7.5=$s75" >>"$GITHUB_STEP_SUMMARY"

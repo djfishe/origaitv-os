@@ -1,0 +1,179 @@
+/* OrigaiTV's motion (ADR-024). Only transform and opacity move, which keeps the
+   NUC's integrated graphics at 60 fps. Every screen uses these tokens: fast
+   for focus, hover and press, base for pages, toasts and tiles settling,
+   slow for setup steps. Things arriving ease in with a quick start and a soft
+   landing; things leaving fade out fast. */
+
+:root {
+  --fast: 120ms;
+  --base: 200ms;
+  --slow: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Focus: the ring glides to the focused element (focus.ts moves it), and the
+   focused tile lifts a little. A press squeezes it. */
+#ring {
+  transition: transform var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+
+[data-focus] {
+  transition: transform var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+
+.tile.focused {
+  transform: scale(1.03);
+}
+
+.tile.pressed,
+.button.pressed {
+  transform: scale(0.97);
+}
+
+.tile::after {
+  transition: opacity var(--fast) var(--ease);
+}
+
+/* Pages: forward slides in 24 px from the right as it fades in; back runs the
+   other way. */
+.page-forward {
+  animation: page-forward var(--base) var(--ease) both;
+}
+
+.page-back {
+  animation: page-back var(--base) var(--ease) both;
+}
+
+@keyframes page-forward {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes page-back {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Toasts slide in at the top right and fade out. */
+.toast {
+  animation: toast-in var(--base) var(--ease) both;
+}
+
+.toast.leaving {
+  animation: fade-out var(--fast) ease-out both;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(32px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The ambient screen fades in, and its clock drifts over a few minutes. */
+#ambient.on {
+  animation: fade-in var(--slow) ease-out both;
+}
+
+.ambient-drift {
+  animation: ambient-drift 240s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-drift {
+  from { transform: translate(-48px, -32px); }
+  to { transform: translate(48px, 32px); }
+}
+
+/* Each photo fades in over the last, and drifts in slowly while it's on. */
+.ambient-picture {
+  transition: opacity 2s ease-in-out;
+}
+
+.ambient-picture.on {
+  animation: ambient-pan 60s ease-in-out both;
+}
+
+@keyframes ambient-pan {
+  from { transform: scale(1.02) translate(-12px, 0); }
+  to { transform: scale(1.08) translate(12px, -8px); }
+}
+
+/* What's loading (loading.ts): the mark fades in after a moment, and its
+   three blocks light up in turn. Terminal's step like a cursor, and Glass
+   and Cinema ease theirs (--loading-ease in each look.css). */
+.loading-mark {
+  animation: fade-in var(--base) ease-out 400ms both;
+}
+
+.loading-mark i {
+  animation: loading-pulse 1200ms var(--loading-ease, steps(1, end)) infinite;
+}
+
+.loading-mark i:nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.loading-mark i:nth-child(3) {
+  animation-delay: 400ms;
+}
+
+@keyframes loading-pulse {
+  0%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+
+/* Reduce motion, from the system or Settings → Look: movement becomes plain
+   fades. */
+@media (prefers-reduced-motion: reduce) {
+  .tile.focused,
+  .tile.pressed,
+  .button.pressed { transform: none; }
+  #ring { transition: opacity var(--fast) ease-out; }
+  .page-forward,
+  .page-back,
+  .toast { animation: fade-in var(--base) ease-out both; }
+  .ambient-drift,
+  .ambient-picture.on { animation: none; }
+  .loading-mark i { animation: none; opacity: 0.6; }
+}
+
+:root.reduce-motion .tile.focused,
+:root.reduce-motion .tile.pressed,
+:root.reduce-motion .button.pressed { transform: none; }
+:root.reduce-motion #ring { transition: opacity var(--fast) ease-out; }
+:root.reduce-motion .ambient-drift,
+:root.reduce-motion .ambient-picture.on { animation: none; }
+:root.reduce-motion .loading-mark i { animation: none; opacity: 0.6; }
+:root.reduce-motion .page-forward,
+:root.reduce-motion .page-back,
+:root.reduce-motion .toast { animation: fade-in var(--base) ease-out both; }
+
+/* A wrong PIN shakes the pad, once. Reduce motion leaves it still. */
+.pin-pad.shake {
+  animation: pin-shake 320ms var(--ease);
+}
+
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-16px); }
+  50% { transform: translateX(12px); }
+  75% { transform: translateX(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-pad.shake { animation: none; }
+}
+
+:root.reduce-motion .pin-pad.shake { animation: none; }
+
+/* The Updating screen's bar fills as the install goes. */
+.updating-fill {
+  transition: transform var(--slow) var(--ease);
+}

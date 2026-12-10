@@ -1,0 +1,5 @@
+{
+  "name": "origaitv-daemon",
+  "private": true,
+  "type": "module"
+}

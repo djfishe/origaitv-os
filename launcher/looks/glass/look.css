@@ -1,0 +1,1331 @@
+/* Glass (ADR-063, D1, D2): frosted tiles and bars over the picture, rounded
+   corners, Manrope, and words in sentence case. The glass is the theme's own
+   background, frosted, and the words are its foreground, so a light theme
+   gets light glass and dark words. Nothing here is Apple's: the layout,
+   the icons and the font are OrigaiTV's own. */
+
+@font-face {
+  font-family: "Manrope";
+  src: url("/launcher/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Manrope";
+  src: url("/launcher/fonts/manrope-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --font: "Manrope", system-ui, sans-serif;
+  /* Fit to screen moves these in by as much as its margin is over 3 percent
+     (launcher/size.ts). */
+  --safe-x: calc(80px + var(--fit-over-x, 0px));
+  --safe-y: calc(60px + var(--fit-over-y, 0px));
+  --bar: 72px;
+  --round: 28px;
+  --glass: color-mix(in srgb, var(--background) 52%, transparent);
+  --glass-strong: color-mix(in srgb, var(--background) 72%, transparent);
+  --glass-edge: color-mix(in srgb, var(--bright-foreground) 16%, transparent);
+  --glass-lit: color-mix(in srgb, var(--bright-foreground) 14%, var(--background));
+  --scrim: color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+html,
+body {
+  font-size: 29px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+/* The ring follows rounded corners (focus.ts) and is the words' colour. */
+#ring {
+  border-color: var(--bright-foreground);
+  border-width: 4px;
+}
+
+/* --- The background, behind every page ------------------------------------ */
+
+body:not(.on-home) #backdrop {
+  display: block;
+}
+
+/* Away from home, the picture is a soft wash of its colours. */
+body:not(.on-home) .backdrop-picture {
+  filter: blur(60px) saturate(1.3);
+  transform: scale(1.15);
+}
+
+#backdrop:not(:empty)::after {
+  background: color-mix(in srgb, var(--background) 30%, transparent);
+}
+
+body:not(.on-home) #backdrop:not(:empty)::after {
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+}
+
+body.with-backdrop {
+  background: var(--darker-background);
+}
+
+/* --- The glass bar, top right --------------------------------------------- */
+
+.bar.glass-bar {
+  left: auto;
+  right: var(--safe-x);
+  top: 56px;
+  bottom: auto;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  background: none;
+  font-size: 32px;
+  z-index: 2;
+}
+
+.bar-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--bar);
+  padding: 0 8px;
+  border-radius: 36px;
+  background: var(--glass);
+  border: 1.5px solid var(--glass-edge);
+  backdrop-filter: blur(36px) saturate(160%);
+  color: var(--bright-foreground);
+}
+
+.glass-bar .bar-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 28px;
+  color: var(--bright-foreground);
+}
+
+.glass-bar .bar-icon.on,
+.glass-bar .bar-icon.focused {
+  background: var(--bright-foreground);
+  color: var(--background);
+}
+
+.bar-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--accent);
+}
+
+.glass-bar .bar-clock {
+  padding: 0 14px 0 18px;
+  font-weight: 800;
+  color: var(--bright-foreground);
+}
+
+.bar-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  font-size: 28px;
+}
+
+.bar-note,
+.bar-step-row {
+  padding: 10px 22px;
+  border-radius: 24px;
+  background: var(--glass);
+  border: 1.5px solid var(--glass-edge);
+  backdrop-filter: blur(36px);
+  color: var(--bright-foreground);
+  font-size: 24px;
+}
+
+/* The hint for the tile in focus is a quiet line under the pill, with no
+   pill of its own, so it sits clear of Apps' first row. */
+.glass-bar .bar-hint {
+  padding: 0 14px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  font-weight: 600;
+  opacity: 0.85;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  order: 0;
+}
+
+/* The card a TV that lost its network shows sits where the hint would. */
+body:has(#offline) .glass-bar .bar-hint {
+  visibility: hidden;
+}
+
+.bar-step-row {
+  position: fixed;
+  left: 50%;
+  bottom: var(--safe-y);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 18px;
+}
+
+/* --- Home ----------------------------------------------------------------- */
+
+/* Home (D12): one page that scrolls. At rest it's the top shelf, with the
+   bar in it, and the pinned row in its frosted panel at the bottom of the
+   screen, and nothing else. Down from the pinned row, or Apps in the bar,
+   brings the list of apps up: the page scrolls until the pinned row is at
+   the top, and the list rises in under it. The pinned row stays there as
+   the list scrolls under it. */
+.glass-home {
+  --tile-h: 160px;
+  --panel-pad: 22px;
+  --panel: calc(var(--tile-h) + 2 * var(--panel-pad) + 3px);
+  --stuck: 36px;
+  /* Room under the pinned row at rest for the name of the app in focus,
+     inside the safe area. */
+  --name-room: calc(1.25em + 30px);
+}
+
+.glass-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.glass-still {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  opacity: 0;
+  filter: blur(24px) saturate(1.2);
+  transition: opacity 600ms var(--ease);
+}
+
+.glass-still.on {
+  opacity: 1;
+}
+
+/* In the list, the picture gives way to the home's own background. */
+.glass-home.list .glass-still {
+  opacity: 0;
+}
+
+/* The scrim that keeps the shelf's words and cards readable over any
+   picture: the theme's own colour at the top, fading out, then again
+   under the cards. */
+.glass-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--scrim) 0%, color-mix(in srgb, var(--background) 40%, transparent) 22%, color-mix(in srgb, var(--background) 22%, transparent) 40%, color-mix(in srgb, var(--background) 62%, transparent) 54%, var(--scrim) 100%);
+}
+
+.glass-rows {
+  position: absolute;
+  inset: 0;
+  /* Room at the page's end, so its last rows can come up under the pinned
+     row and are never cut in half by it. */
+  padding: 0 var(--safe-x) calc(var(--canvas-height, 1080px) * 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 120px;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+/* The top shelf: the screen down to the pinned row. */
+.glass-top {
+  position: relative;
+  flex: none;
+  height: calc(var(--canvas-height, 1080px) - var(--safe-y) - var(--panel) - var(--name-room));
+  margin: 0 calc(-1 * var(--safe-x)) -120px;
+  padding: var(--safe-y) var(--safe-x) 0;
+}
+
+.glass-top > .bar.glass-bar {
+  position: absolute;
+}
+
+/* What the shelf is showing: the app's icon and a line, by the bar. */
+.glass-shelf-name {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--bar);
+  margin-top: -4px;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: var(--bright-foreground);
+}
+
+.glass-shelf-name .logo {
+  width: 52px;
+  height: 52px;
+  font-size: 24px;
+}
+
+/* The app's films and shows, as sharp poster cards in a row that scrolls
+   by itself and runs to the screen's edges. */
+.glass-cards {
+  --card-h: min(390px, calc(var(--canvas-height, 1080px) * 0.36));
+  display: flex;
+  gap: 32px;
+  margin: 60px calc(-1 * var(--safe-x)) 0;
+  padding: 24px var(--safe-x) 90px;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.tile.glass-card {
+  --lift: 0.08;
+  position: relative;
+  flex: none;
+  width: calc(var(--card-h) * 2 / 3);
+  height: var(--card-h);
+  padding: 0;
+  overflow: visible;
+  border: none;
+  border-radius: 20px;
+  background: none;
+  color: var(--bright-foreground);
+  scroll-margin: 0 var(--safe-x);
+}
+
+.tile.glass-card::after {
+  display: none;
+}
+
+.glass-card-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  border: 1.5px solid var(--glass-edge);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  background: var(--glass);
+}
+
+.glass-card-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.glass-card-art:has(.glass-progress)::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
+}
+
+/* How far in, on the picture itself. */
+.glass-progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.35);
+  z-index: 1;
+  overflow: hidden;
+}
+
+.glass-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.tile.glass-card.focused {
+  transform: scale(1.08);
+  z-index: 1;
+}
+
+.glass-card .glass-label {
+  top: calc(100% + 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.2;
+}
+
+.glass-card .glass-label small {
+  font-size: 24px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.glass-card.focused .glass-label {
+  opacity: 1;
+}
+
+/* An app with nothing to show: its name, big, and what it's doing. */
+.glass-name {
+  margin-top: 36px;
+  max-width: calc(var(--canvas-width, 1920px) - 2 * var(--safe-x) - 520px);
+  font-size: 72px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1.05;
+  color: var(--bright-foreground);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.glass-line {
+  margin-top: 14px;
+  font-weight: 700;
+  color: var(--bright-foreground);
+}
+
+.glass-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 32px;
+  flex: none;
+}
+
+/* A row of the list that went up under the pinned row fades out. */
+.glass-list .glass-row {
+  transition: opacity var(--fast) var(--ease);
+}
+
+.glass-list .glass-row.gone {
+  opacity: 0;
+}
+
+/* The pinned row: one frosted panel with a thin outline behind its apps,
+   which have no frame of their own until one has the focus. Scrolled down,
+   it stays at the top and the list goes under it. */
+.glass-row.glass-pinned {
+  position: sticky;
+  top: var(--stuck);
+  z-index: 3;
+  margin: 0 calc(-1 * var(--panel-pad) - 4px);
+  padding: var(--panel-pad) calc(var(--panel-pad) + 4px);
+  border-radius: 46px;
+  background: color-mix(in srgb, var(--background) 44%, transparent);
+  border: 1.5px solid var(--glass-edge);
+  backdrop-filter: blur(60px) saturate(170%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 color-mix(in srgb, var(--bright-foreground) 12%, transparent);
+}
+
+.glass-pinned .tile.glass-tile {
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  scroll-margin: 0;
+}
+
+.glass-pinned .tile.glass-tile.focused,
+.glass-pinned .tile.glass-tile.held {
+  background: var(--glass-strong);
+  border-color: var(--glass-edge);
+}
+
+.glass-pinned .glass-tile .logo {
+  width: 100px;
+  height: 100px;
+  font-size: 46px;
+}
+
+/* The focused app's name under the panel, inside the safe area. */
+/* The pinned row with nothing in it: what goes there and how, in the
+   panel's own height. */
+.glass-pinned-empty {
+  grid-column: 1 / -1;
+  height: var(--tile-h);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--bright-foreground);
+}
+
+.glass-pinned .glass-label {
+  top: calc(100% + var(--panel-pad) + 14px);
+  line-height: 1.25;
+}
+
+/* The list: the other apps in rows of six, then Games, Your own, Not on
+   home and From your phones. At rest it isn't there, and it rises in as
+   the page scrolls up to it. */
+.glass-list {
+  display: flex;
+  flex-direction: column;
+  gap: 120px;
+  margin-top: -20px;
+  transition:
+    opacity var(--slow) var(--ease),
+    transform var(--slow) var(--ease),
+    visibility 0s linear 0s;
+}
+
+.glass-home.rest .glass-list {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(80px);
+  transition:
+    opacity var(--slow) var(--ease),
+    transform var(--slow) var(--ease),
+    visibility 0s linear var(--slow);
+}
+
+.reduce-motion .glass-list,
+.reduce-motion .glass-home.rest .glass-list {
+  transform: none;
+}
+
+.glass-section {
+  display: flex;
+  flex-direction: column;
+  gap: 120px;
+  margin-top: 64px;
+}
+
+.tile.glass-tile,
+.glass-row .tile {
+  --lift: 0.12;
+  position: relative;
+  height: var(--tile-h);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: var(--round);
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(150%);
+  color: var(--bright-foreground);
+}
+
+.glass-row .tile::after {
+  display: none;
+}
+
+/* In the list, the row above the one in focus stays in view under the
+   pinned row, and the first row comes up right under it. */
+.glass-list .tile {
+  scroll-margin: calc(var(--stuck) + var(--panel) + 40px + var(--tile-h) + 120px + 56px) 0 calc(var(--safe-y) + 40px);
+}
+
+.glass-list > .glass-row:first-child .tile {
+  scroll-margin-top: calc(var(--stuck) + var(--panel) + 90px);
+}
+
+/* The games on home (D9), and the list's other parts: a row of their own,
+   with its name over its first tile. */
+.glass-games,
+.glass-named {
+  position: relative;
+}
+
+.glass-shelf,
+.glass-heading {
+  position: absolute;
+  left: 4px;
+  top: -52px;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--bright-foreground);
+}
+
+.glass-row .tile.focused {
+  transform: scale(1.12);
+  background: var(--glass-strong);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  z-index: 1;
+}
+
+.glass-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 18px);
+  text-align: center;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+.glass-row .tile.focused .glass-label {
+  opacity: 1;
+}
+
+/* What an app in the list is doing, under its name: open, or running, or
+   that it needs a mouse and keyboard, which wraps to fit the tile's width. */
+.glass-tile .glass-label small {
+  display: block;
+  font-size: 0.75em;
+  font-weight: 600;
+  white-space: normal;
+}
+
+/* A build's tile in the row: its logo and the ring of its progress. */
+.glass-row .build-tile .tile-top {
+  justify-content: center;
+}
+
+.glass-row .build-tile .tile-name,
+.glass-row .build-tile .tile-line,
+.glass-row .build-tile .tile-label {
+  display: none;
+}
+
+/* --- Logos and what tiles show -------------------------------------------- */
+
+.logo {
+  border-radius: 22%;
+  overflow: hidden;
+}
+
+.glass-tile .logo {
+  width: 84px;
+  height: 84px;
+  font-size: 40px;
+}
+
+.card-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.card-time {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -2px;
+}
+
+.card-weather {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.card-temp {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -2px;
+}
+
+.card-weather .line-icon,
+.card-content > .line-icon {
+  color: var(--bright-foreground);
+}
+
+.card-cover,
+.card-cover img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--selection);
+}
+
+.card-posters {
+  display: flex;
+}
+
+.card-posters img {
+  width: 64px;
+  height: 96px;
+  border-radius: 8px;
+  object-fit: cover;
+  margin-left: -18px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.card-posters img:first-child {
+  margin-left: 0;
+}
+
+/* --- Pages ---------------------------------------------------------------- */
+
+.page {
+  inset: 0;
+  padding: var(--safe-y) var(--safe-x) 0;
+}
+
+/* A headline is as wide as its words, and stops short of the glass bar at
+   the top right: a long one goes on to a second line first. */
+.headline {
+  width: fit-content;
+  max-width: calc(100% - 420px);
+  margin: 0;
+  font-size: 80px;
+  font-weight: 800;
+  letter-spacing: -2.5px;
+  line-height: 1.1;
+}
+
+/* The PIN pad is a narrow column in the middle, and New this week's
+   headline sits in a box only as wide as its words, so the room the bar
+   needs would wrap their headlines and push the pad and the posters off the
+   screen. Neither is under the bar. */
+.pin-pad > .headline,
+.new-week .page-head .headline {
+  width: auto;
+  max-width: none;
+}
+
+.page-line {
+  margin-top: 8px;
+  color: var(--bright-foreground);
+  font-weight: 700;
+}
+
+.section {
+  color: var(--bright-foreground);
+  font-weight: 700;
+}
+
+.empty {
+  color: var(--foreground);
+}
+
+.button {
+  min-height: 76px;
+  padding: 0 36px;
+  border: none;
+  border-radius: 38px;
+  background: var(--glass-strong);
+  font-weight: 700;
+  --lift: 0;
+}
+
+/* A theme's row in Look is a button, so the list shows two of this height. */
+.look-list {
+  --look-row: 76px;
+}
+
+.button.primary {
+  background: var(--bright-foreground);
+  color: var(--background);
+}
+
+.button.focused {
+  background: var(--bright-foreground);
+  color: var(--background);
+}
+
+.button.focused .button-value {
+  color: var(--background);
+}
+
+.button-value {
+  color: var(--foreground);
+}
+
+.panel {
+  border: 1.5px solid var(--glass-edge);
+  border-radius: 40px;
+  background: var(--glass);
+  backdrop-filter: blur(36px) saturate(150%);
+}
+
+/* Apps: frosted tiles with the name under each, no section headings. */
+.apps-page .page-head {
+  margin-bottom: 40px;
+}
+
+/* Music: sources goes under the headline, since the glass bar sits where it
+   would be, at the top right. */
+.page.music .page-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.apps-page .section {
+  display: none;
+}
+
+.row {
+  gap: 52px 32px;
+  margin-bottom: 72px;
+}
+
+.row .tile {
+  --lift: 0.1;
+  height: 148px;
+  padding: 0;
+  overflow: visible;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: var(--round);
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+}
+
+.row .tile::after {
+  display: none;
+}
+
+.row .tile.focused {
+  transform: scale(1.1);
+  background: var(--glass-strong);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.row .tile-top {
+  justify-content: center;
+}
+
+.row .tile .logo {
+  width: 76px;
+  height: 76px;
+}
+
+.row .tile-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 14px);
+  text-align: center;
+  font-size: 29px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Add an app" is a tile like the apps before it: a plus where they have a
+   logo, and its name under it (D11). */
+.row .tile-apps {
+  border-color: var(--glass-edge);
+}
+
+/* Its plus is as big as the logos around it, which are big in Glass. */
+.row .tile-apps .logo-plus::before {
+  font-size: 56px;
+}
+
+.add-page .page-head {
+  margin-bottom: 40px;
+}
+
+/* The app library is drawn as Apps is (D11): the icon in the tile and the
+   name under it, six to a row. How an install is going is a second line
+   under the name, and so is "Can't find it?" over "Build your own". */
+.row.add-row {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  row-gap: 96px;
+}
+
+.row.add-row .tile {
+  height: 148px;
+  justify-content: center;
+}
+
+.row.add-row .tile-name {
+  margin-top: 0;
+}
+
+.row.add-row .tile-label,
+.row.add-row .tile-line:not(.add-state) {
+  display: none;
+}
+
+.row.add-row .add-state,
+.row.add-row .tile-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+.row.add-row .add-state {
+  top: calc(100% + 52px);
+}
+
+.row.add-row .build-own .tile-count {
+  top: calc(100% + 14px);
+  color: var(--bright-foreground);
+  font-size: 29px;
+  line-height: 1.1;
+}
+
+.row.add-row .build-own .tile-name {
+  top: calc(100% + 14px + 32px);
+}
+
+.section-hash {
+  display: none;
+}
+
+/* An app's details: its logo, its name big, one line, and its actions in a
+   row of pills (D2). */
+.details {
+  display: block;
+  margin-top: 40px;
+}
+
+.details-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.details-head .headline {
+  font-size: 104px;
+}
+
+.logo-big {
+  width: 120px;
+  height: 120px;
+  font-size: 56px;
+}
+
+.maker {
+  margin-top: 12px;
+  color: var(--bright-foreground);
+  font-weight: 600;
+}
+
+.facts {
+  display: none;
+}
+
+.actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 40px;
+}
+
+.owner {
+  left: var(--safe-x);
+  right: var(--safe-x);
+  bottom: var(--safe-y);
+  color: var(--bright-foreground);
+}
+
+/* Settings: the sections in one glass card, the open one's panel in another. */
+.settings {
+  grid-template-columns: 470px minmax(0, 1fr);
+  gap: 40px;
+}
+
+.settings .menu {
+  margin-top: 60px;
+  padding: 24px 16px;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: 40px;
+  background: var(--glass);
+  backdrop-filter: blur(36px);
+  max-height: calc(var(--canvas-height, 1080px) - 2 * var(--safe-y) - 140px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.menu-item {
+  flex: none;
+  padding: 8px 24px;
+  border-radius: 28px;
+  font-weight: 700;
+}
+
+.menu-item.focused,
+.menu-item.open {
+  background: var(--bright-foreground);
+  color: var(--background);
+}
+
+.settings .menu-value {
+  display: none;
+}
+
+.settings-panel {
+  margin-top: 140px;
+  max-height: calc(var(--canvas-height, 1080px) - 2 * var(--safe-y) - 140px);
+}
+
+.prompt {
+  display: none;
+}
+
+/* Weather: the condition as the headline, and the week in frosted cards. */
+.forecast-week {
+  margin-top: auto;
+  position: absolute;
+  left: var(--safe-x);
+  right: var(--safe-x);
+  bottom: 140px;
+  gap: 32px;
+  overflow: visible;
+}
+
+.forecast > .section {
+  display: none;
+}
+
+.forecast-day {
+  --lift: 0.08;
+  align-items: center;
+  min-height: 300px;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: var(--round);
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+}
+
+.forecast-day.focused {
+  transform: scale(1.08);
+  background: var(--glass-strong);
+}
+
+.forecast-day .line-icon {
+  color: var(--bright-foreground);
+}
+
+.forecast-name {
+  color: var(--bright-foreground);
+  font-weight: 700;
+}
+
+/* New this week: posters with rounded corners and the app under each. The
+   card has room around the poster and its two lines, so the focus ring sits
+   clear of them, and the negative margin keeps the posters where they were.
+   The row runs to the screen's edges and scrolls by itself, as Cinema's rows
+   do, with room above and below it for the lift and the ring. A poster that
+   scrolls in stops at the safe area, and the page never slides sideways. */
+.poster-row {
+  --reach: 40px;
+  gap: 44px;
+  margin: calc(96px - var(--reach)) calc(-1 * var(--safe-x)) calc(-1 * var(--reach));
+  padding: var(--reach) var(--safe-x);
+  scrollbar-width: none;
+}
+
+.poster-card {
+  --lift: 0.06;
+  --room: 16px;
+  padding: var(--room);
+  margin: calc(-1 * var(--room));
+  border: none;
+  border-radius: calc(20px + var(--room));
+  background: none;
+  width: calc(232px + 2 * var(--room));
+  scroll-margin: 0 calc(var(--safe-x) - var(--room));
+}
+
+.poster-image {
+  border-radius: 20px;
+}
+
+.poster-card.focused {
+  transform: scale(1.06);
+}
+
+.poster-caption {
+  color: var(--bright-foreground);
+  font-weight: 600;
+}
+
+/* --- Overlays ------------------------------------------------------------- */
+
+.toast,
+.notice-card {
+  border-radius: 32px;
+  border: 1.5px solid var(--glass-edge);
+  background: var(--glass-strong);
+  backdrop-filter: blur(36px);
+}
+
+/* --- The adult PIN (pin.ts) ------------------------------------------------- */
+
+/* Centred on frosted glass, as Ask is: what's behind is blurred past
+   reading. Four dots fill as the digits come, and the keys are round and
+   frosted, filled in the words' colour when they have the focus, as a
+   button is. No panel and no boxes. */
+#pin {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  backdrop-filter: blur(60px) saturate(140%);
+}
+
+.pin-pad {
+  width: auto;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.pin-pad .headline {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -2px;
+}
+
+.pin-message {
+  margin: 0;
+  color: var(--foreground);
+}
+
+.pin-boxes {
+  width: auto;
+  gap: 28px;
+  margin: 22px 0 26px;
+}
+
+.pin-box {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--foreground);
+  border-radius: 50%;
+}
+
+.pin-box.filled {
+  background: var(--bright-foreground);
+  border-color: var(--bright-foreground);
+}
+
+.pin-keys {
+  width: auto;
+  grid-template-columns: repeat(3, 100px);
+  gap: 22px 32px;
+}
+
+.pin-key {
+  --lift: 0;
+  width: 100px;
+  height: 100px;
+  border: 1.5px solid var(--glass-edge);
+  border-radius: 50%;
+  background: var(--glass-strong);
+  backdrop-filter: blur(24px);
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.pin-key.focused {
+  border-color: var(--bright-foreground);
+  background: var(--bright-foreground);
+  color: var(--background);
+}
+
+.pin-delete {
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+/* Delete in the same line drawing as the look's other icons, rather than
+   Terminal's pixel glyph. */
+.pin-delete > svg {
+  display: none;
+}
+
+.pin-delete::before {
+  content: "";
+  width: 52px;
+  height: 52px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z'/%3E%3Cpath d='M12.5 9.5l5 5M17.5 9.5l-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* --- The ambient screen ---------------------------------------------------- */
+
+.ambient-drift {
+  align-items: center;
+  text-align: center;
+}
+
+.ambient-time {
+  font-weight: 800;
+  letter-spacing: -6px;
+}
+
+.ambient-day {
+  padding: 10px 28px;
+  border-radius: 32px;
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+  font-weight: 700;
+}
+
+.ambient-day::first-letter {
+  text-transform: uppercase;
+}
+
+/* --- Updating (updates.ts) ------------------------------------------------- */
+
+/* Centred on frosted glass, as the PIN pad is: the
+   headline, a slim rounded bar, one line, and the steps as a short list.
+   Each step's mark is drawn here rather than written: a filled tick when
+   it's done, a dot for the one that's going, and a faint ring for those to
+   come. */
+#updating {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  backdrop-filter: blur(60px) saturate(140%);
+}
+
+.updating-box {
+  width: min(1100px, calc(100% - 2 * var(--safe-x)));
+  align-items: center;
+  gap: 32px;
+  text-align: center;
+}
+
+.updating-title {
+  font-size: 60px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.updating-bar {
+  width: min(760px, 100%);
+  height: 12px;
+  border: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bright-foreground) 16%, transparent);
+}
+
+.updating-fill {
+  border-radius: 6px;
+  background: var(--bright-foreground);
+}
+
+.updating-steps {
+  align-self: center;
+  gap: 16px;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.updating-step {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.updating-step > b {
+  display: none;
+}
+
+.updating-step::before {
+  content: "";
+  flex: none;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 3px solid color-mix(in srgb, var(--foreground) 45%, transparent);
+  border-radius: 50%;
+}
+
+.updating-step.now::before {
+  border: 9px solid var(--bright-foreground);
+}
+
+.updating-step:has(~ .now)::before {
+  border: none;
+  background: var(--bright-foreground);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Ccircle cx='12' cy='12' r='12' fill='white'/%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='24' height='24' mask='url(%23m)'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.updating-step.now {
+  color: var(--bright-foreground);
+  font-weight: 700;
+}
+
+/* --- Larger --------------------------------------------------------------- */
+
+:root[data-size="larger"] .glass-row {
+  gap: 24px;
+}
+
+:root[data-size="larger"] .glass-home {
+  --tile-h: 132px;
+}
+
+:root[data-size="larger"] .glass-name {
+  font-size: 60px;
+}
+
+:root[data-size="larger"] .card-time,
+:root[data-size="larger"] .card-temp {
+  font-size: 48px;
+}
+
+:root[data-size="larger"] .forecast-week {
+  gap: 20px;
+}
+
+/* The looks' previews, in Settings: rounded, the card's corners following
+   the preview's out to the focus ring, and the one in use marked with a
+   round dot in the quieter words' colour. */
+.look-card {
+  border-radius: 36px;
+}
+
+.look-frame {
+  border: none;
+  border-radius: 20px;
+}
+
+.look-card.picked .look-card-name::after {
+  border-radius: 50%;
+  background: var(--foreground);
+}
+
+/* --- What's loading (loading.ts): three soft dots ------------------------- */
+
+.loading-mark i {
+  border-radius: 50%;
+  background: var(--bright-foreground);
+}
+
+:root {
+  --loading-ease: ease-in-out;
+}
+
+.glass-tile .loading-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  justify-content: center;
+  font-size: 22px;
+}

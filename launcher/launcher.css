@@ -1,0 +1,2643 @@
+/* OrigaiTV's home screen, in the Terminal look (ADR-014): JetBrains Mono, sharp
+   blocks, headings written as shell prompts and a status bar along the bottom.
+   Every colour comes from the active Omarchy theme: these are Tokyo Night's,
+   and /api/theme.css puts the theme's own over them. Sizes are for a 1080p
+   screen; dom.ts zooms the page to the TV's. */
+
+:root {
+  --background: #1a1b26;
+  --dark-background: #13141c;
+  --darker-background: #0e0e14;
+  --lighter-background: #24283b;
+  --foreground: #a9b1d6;
+  --dark-foreground: #565f89;
+  --bright-foreground: #c0caf5;
+  --accent: #7aa2f7;
+  --selection: #292e42;
+  --muted: #414868;
+  --red: #f7768e;
+  --yellow: #e0af68;
+  --orange: #eb927b;
+  --green: #9ece6a;
+  --cyan: #449dab;
+  --blue: #7aa2f7;
+  --magenta: #ad8ee6;
+  --bright-yellow: #ff9e64;
+  --bright-cyan: #0db9d7;
+  --bright-magenta: #bb9af7;
+
+  --font: "JetBrains Mono NF", "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, monospace;
+  --bar: 60px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: var(--canvas-width, 1920px);
+  height: var(--canvas-height, 1080px);
+  overflow: hidden;
+  background: var(--background);
+  color: var(--bright-foreground);
+  font-family: var(--font);
+  font-size: 28px;
+}
+
+body.pointer-hidden,
+body.pointer-hidden * {
+  cursor: none;
+}
+
+/* Terminal writes its words in lower case, as part of its look. The words
+   themselves are written in sentence case with real names, the same in every
+   look, and Glass and Cinema show them as written. TV setup is drawn in
+   Terminal's style, so it's lower case too. */
+:root:not([data-look="glass"]):not([data-look="cinema"]) body {
+  text-transform: lowercase;
+}
+
+:root:not([data-look="glass"]):not([data-look="cinema"]) ::placeholder {
+  text-transform: lowercase;
+}
+
+/* What keeps its capitals in every look: what someone typed, a code or a
+   password to copy, a person's or an app's initials, an update's notes, a
+   picture's credit, and anything a page marks with data-own-case, as home
+   does for an app's own words on its tile. */
+input,
+textarea,
+code,
+.pair-code,
+.logo,
+.avatar,
+.person-face,
+.app-face,
+.notes,
+.ambient-credit,
+.build-said,
+[data-own-case] {
+  text-transform: none;
+}
+
+/* A button doesn't take the page's case by itself, so Terminal's lower case
+   is passed on to it here. */
+button {
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+[data-focus] {
+  outline: none;
+}
+
+#page {
+  position: absolute;
+  inset: 0;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+}
+
+/* The focus ring: one outline that glides from element to element. */
+#ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border: 4px solid var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 0 0;
+  z-index: 10;
+}
+
+#ring.on {
+  opacity: 1;
+}
+
+/* --- The status bar ------------------------------------------------------ */
+
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--dark-background);
+  color: var(--foreground);
+  font-size: 24px;
+}
+
+.bar-left,
+.bar-right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.bar-mode {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 24px;
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 700;
+}
+
+.bar-link {
+  height: 100%;
+  padding: 0 20px;
+  color: var(--foreground);
+}
+
+.bar-right {
+  gap: 36px;
+  padding: 0 24px;
+}
+
+.bar-clock {
+  color: var(--bright-foreground);
+}
+
+/* The hint for the tile in focus, on home and in Apps. It shows only while
+   the focus is on a tile whose details a hold on OK opens, before who's
+   watching in the bar. */
+.bar-hint {
+  display: none;
+  order: -1;
+}
+
+.screen:has([data-details].focused) .bar-hint {
+  display: block;
+}
+
+/* --- The home grid (ADR-015, ADR-016) ------------------------------------ */
+
+.grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--bar);
+  padding: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 0;
+  padding: 28px;
+  border: 2px solid var(--selection);
+  background: var(--background);
+  color: var(--bright-foreground);
+  overflow: hidden;
+}
+
+/* The focused tile's border brightens to the accent colour. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 4px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile.focused::after {
+  opacity: 1;
+}
+
+.tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  font-size: 28px;
+  color: var(--foreground);
+}
+
+.tile-name {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.size-m .tile-name,
+.size-l .tile-name {
+  font-size: 96px;
+  letter-spacing: -4px;
+}
+
+.tile-label {
+  color: var(--bright-magenta-ink, var(--bright-magenta));
+  text-align: right;
+}
+
+/* An official app's one line on Apps → add an app (ADR-042), or how its
+   install is going, in two lines at most. */
+.tile-line {
+  display: -webkit-box;
+  margin-top: 12px;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 24px;
+  line-height: 1.25;
+  opacity: 0.8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tile-line.tile-state,
+.tile-line.tile-quit {
+  opacity: 1;
+  text-align: left;
+}
+
+/* The app library, "Add an app": three to a row, with room for the line. */
+.row.add-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.row.add-row .tile {
+  height: 240px;
+  justify-content: flex-start;
+}
+
+.row.add-row .tile-name {
+  margin-top: 16px;
+}
+
+.tile-state {
+  color: var(--yellow-ink, var(--yellow));
+  text-align: right;
+}
+
+.tile-sign-in {
+  color: var(--accent-ink, var(--accent));
+}
+
+.tile-apps {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.tile-apps .tile-name {
+  font-size: 56px;
+}
+
+.tile-count {
+  color: var(--foreground);
+}
+
+/* "Add an app" has a plus where an app has its logo. It's drawn here, so
+   it's never in the tile's words. */
+.logo-plus::before {
+  content: "+";
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* The library's last tile, "Can't find it? Build your own": Ask's sparkle
+   where an app has its logo. */
+.build-own .logo svg {
+  width: 62%;
+  height: 62%;
+}
+
+.build-own .tile-count {
+  text-align: right;
+}
+
+/* What the library says when it has no apps to show, over that tile. */
+.add-empty {
+  margin-bottom: 24px;
+}
+
+/* An app's logo, or a monogram in the theme's colours (ADR-015). */
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--background);
+  overflow: hidden;
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logo-big {
+  width: 168px;
+  height: 168px;
+  font-size: 64px;
+}
+
+.mono-0 { background: var(--bright-magenta); color: var(--bright-magenta-on, var(--background)); }
+.mono-1 { background: var(--blue); color: var(--blue-on, var(--background)); }
+.mono-2 { background: var(--green); color: var(--green-on, var(--background)); }
+.mono-3 { background: var(--bright-yellow); color: var(--bright-yellow-on, var(--background)); }
+.mono-4 { background: var(--bright-cyan); color: var(--bright-cyan-on, var(--background)); }
+.mono-5 { background: var(--yellow); color: var(--yellow-on, var(--background)); }
+
+/* What an app's tile() sends, drawn here in the theme (ADR-016), with icons
+   from the launcher's own pixel set (pixels.ts). Laid out as canvas boards
+   25 and 26 have it: the app's name and what the content is of along the
+   top, the headline large, and the entries in columns. */
+.tile.has-content {
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 24px 28px;
+}
+
+.tile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 28px;
+  white-space: nowrap;
+}
+
+.tile-head-name {
+  flex: none;
+}
+
+.tile-head-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--foreground);
+}
+
+.ink-0 { color: var(--bright-magenta-ink, var(--bright-magenta)); }
+.ink-1 { color: var(--blue-ink, var(--blue)); }
+.ink-2 { color: var(--green-ink, var(--green)); }
+.ink-3 { color: var(--bright-yellow-ink, var(--bright-yellow)); }
+.ink-4 { color: var(--bright-cyan-ink, var(--bright-cyan)); }
+.ink-5 { color: var(--yellow-ink, var(--yellow)); }
+
+.tile-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 0;
+}
+
+.tile-now {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+.size-l .tile-now {
+  gap: 36px;
+}
+
+.tile-now-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pixel {
+  display: block;
+  flex: none;
+}
+
+.headline-value {
+  font-size: 84px;
+  font-weight: 800;
+  letter-spacing: -3px;
+  line-height: 1;
+}
+
+.size-l .headline-value {
+  font-size: 120px;
+  letter-spacing: -5px;
+}
+
+.headline-caption,
+.entry-caption {
+  color: var(--foreground);
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.headline-caption {
+  font-size: 28px;
+}
+
+.entries {
+  display: grid;
+  grid-template-columns: repeat(var(--count, 1), minmax(0, 1fr));
+  gap: 20px;
+  min-width: 0;
+}
+
+.entries-2 { --count: 2; }
+.entries-3 { --count: 3; }
+.entries-4 { --count: 4; }
+.entries-5 { --count: 5; }
+.entries-6 { --count: 6; }
+.entries-7 { --count: 7; gap: 8px; }
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.entry img {
+  width: 140px;
+  height: 210px;
+  object-fit: cover;
+  background: var(--selection);
+}
+
+.entry-label {
+  font-weight: 700;
+  color: var(--foreground);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.entry-value {
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.entry-caption {
+  font-size: 24px;
+}
+
+/* How far in, on the continue tile (canvas board 26). */
+.entry-progress {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--bright-foreground) 25%, transparent);
+}
+
+.entry-progress-done {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.entry-item {
+  cursor: pointer;
+}
+
+/* New this week (S8.1, canvas board 14): posters in a row, each with its
+   title and the app it's on under it, then TMDB's and JustWatch's credit. */
+.new-tile .entries {
+  gap: 16px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.new-tile .entry img {
+  order: -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+/* A medium tile's posters take the height their titles leave, so each title
+   and where it's on stay inside the tile at every size. */
+.new-tile.size-m .entries {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.new-tile.size-m .entry {
+  min-height: 0;
+}
+
+.new-tile.size-m .entry img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+}
+
+.new-tile .entry-label {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--bright-foreground);
+}
+
+.new-tile.size-m .entry-item .entry-label {
+  font-size: 20px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.new-tile .entry-caption {
+  font-size: 18px;
+  color: var(--foreground);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.new-credit {
+  font-size: 18px;
+  color: var(--foreground);
+}
+
+/* OrigaiTV's logo in Settings → About, the look's own (launcher/origaitv-logo.ts). */
+.about-logo {
+  display: block;
+  height: 56px;
+  width: auto;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+/* TMDB's logo in Settings → About: smaller than OrigaiTV's own logo and name
+   above it, as TMDB's terms ask. */
+.about-tmdb {
+  display: block;
+  height: 28px;
+  width: auto;
+  margin-top: 8px;
+}
+
+/* Things to continue sit at the tile's foot, as on canvas board 26. */
+.tile-content > .entries:only-child:has(.entry-item) {
+  margin-top: auto;
+}
+
+.size-m .entry-item .entry-label {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--bright-foreground);
+  white-space: normal;
+}
+
+/* A small tile's one entry is a line along its foot. */
+.size-s .entries {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.size-s .entry-caption {
+  font-size: 28px;
+}
+
+/* Medium: the entries side by side, each with its icon beside its text,
+   split by a rule, as today and tomorrow are. */
+.size-m .entry-icon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  column-gap: 22px;
+}
+
+.size-m .entry-icon .entry-label {
+  grid-column: 1 / -1;
+}
+
+.size-m .entry-icon + .entry-icon {
+  padding-left: 28px;
+  border-left: 2px solid var(--selection);
+}
+
+.size-m .entry-icon .entry-value {
+  font-size: 72px;
+  letter-spacing: -3px;
+  line-height: 1;
+}
+
+.size-m .entries .entry-icon:first-child .entry-label {
+  color: var(--accent-ink, var(--accent));
+}
+
+/* Large: a row of days under the headline, each a column. */
+.size-l .entries {
+  padding-top: 24px;
+  border-top: 2px solid var(--selection);
+}
+
+.size-l .entry-icon {
+  align-items: center;
+  text-align: center;
+}
+
+.size-l .entry-icon .entry-text {
+  align-items: center;
+}
+
+.size-l .entries .entry-icon:first-child .entry-label {
+  color: var(--accent-ink, var(--accent));
+}
+
+/* The built-in Clock: the time ticks here (canvas board 26). */
+.clock-time {
+  font-size: 96px;
+  font-weight: 800;
+  letter-spacing: -4px;
+  line-height: 1;
+  margin-top: auto;
+}
+
+.clock-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: auto;
+}
+
+.size-m .clock-time,
+.size-l .clock-time {
+  font-size: 150px;
+  letter-spacing: -6px;
+}
+
+.clock-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 30px;
+  color: var(--foreground);
+}
+
+.clock-day {
+  font-weight: 700;
+  color: var(--bright-foreground);
+}
+
+/* --- Edit mode (ADR-015, ADR-016) ---------------------------------------- */
+
+.grid.editing .tile {
+  border-style: dashed;
+  border-color: var(--dark-foreground);
+  touch-action: none;
+  user-select: none;
+}
+
+/* A tile's size, top right. */
+.badge {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  padding: 6px 12px;
+  background: var(--dark-background);
+  color: var(--foreground);
+  font-size: 20px;
+}
+
+.grid.editing .tile-top {
+  padding-right: 72px;
+}
+
+/* The corner a mouse drags to resize. */
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  background: var(--dark-foreground);
+  cursor: nwse-resize;
+}
+
+.tile.focused .corner {
+  background: var(--accent);
+}
+
+/* The tile Enter picked up, and one a mouse is dragging. */
+.tile.held {
+  border: 4px solid var(--accent);
+}
+
+.tile.held .badge {
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.tile.dragging {
+  z-index: 5;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+  cursor: grabbing;
+}
+
+.empty-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--selection);
+  color: var(--dark-foreground);
+  font-size: 22px;
+}
+
+/* Where a dragged tile lands, or "no room". */
+.drop {
+  display: none;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 16px;
+  border: 4px dashed var(--yellow);
+  color: var(--yellow-ink, var(--yellow));
+  font-size: 22px;
+  font-weight: 800;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.drop.on {
+  display: flex;
+}
+
+.drop.no-room {
+  border-color: var(--red);
+  color: var(--red-ink, var(--red));
+}
+
+/* The size bar: the app's own words for each size. */
+.sizebar {
+  position: fixed;
+  width: 920px;
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px;
+  border: 2px solid var(--accent);
+  background: var(--dark-background);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+  font-size: 22px;
+  z-index: 6;
+}
+
+.sizebar.on {
+  display: flex;
+}
+
+.sizebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--foreground);
+}
+
+.sizebar-name {
+  color: var(--bright-cyan-ink, var(--bright-cyan));
+}
+
+.sizebar-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 20px;
+  border: 2px solid var(--selection);
+  font-size: 22px;
+}
+
+.chip b {
+  color: var(--accent-ink, var(--accent));
+  margin-right: 0.6em;
+}
+
+.chip.current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.chip.current b {
+  color: var(--background);
+}
+
+.chip.no-room {
+  border-style: dashed;
+  color: var(--dark-foreground);
+  cursor: default;
+}
+
+.chip.unpin {
+  color: var(--red-ink, var(--red));
+}
+
+.bar-step {
+  padding: 0 20px;
+  color: var(--foreground);
+}
+
+/* --- Pages: apps, details, settings -------------------------------------- */
+
+.page {
+  position: absolute;
+  inset: 0 0 var(--bar) 0;
+  padding: 64px 120px 0;
+}
+
+.prompt {
+  font-size: 30px;
+  color: var(--foreground);
+}
+
+.prompt b {
+  color: var(--green-ink, var(--green));
+  font-weight: 400;
+}
+
+.headline {
+  margin: 16px 0 0;
+  font-size: 96px;
+  font-weight: 800;
+  letter-spacing: -4px;
+  line-height: 1;
+}
+
+.details-head .headline {
+  font-size: 112px;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.section {
+  margin: 40px 0 16px;
+  color: var(--foreground);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.row .tile {
+  height: 200px;
+  padding: 22px;
+}
+
+.row .tile-name {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+
+.empty {
+  color: var(--dark-foreground);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 80px;
+  padding: 0 32px;
+  border: 2px solid var(--muted);
+  color: var(--bright-foreground);
+  font-size: 32px;
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.button.focused {
+  border-color: var(--accent);
+}
+
+.button-value {
+  color: var(--green-ink, var(--green));
+}
+
+.button.danger {
+  color: var(--red-ink, var(--red));
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 480px;
+  gap: 64px;
+  margin-top: 48px;
+}
+
+.details-head {
+  display: flex;
+  gap: 40px;
+  align-items: center;
+}
+
+.maker {
+  color: var(--bright-magenta-ink, var(--bright-magenta));
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  row-gap: 24px;
+  align-content: start;
+  padding: 40px;
+  border: 2px solid var(--selection);
+}
+
+.facts dt {
+  color: var(--foreground);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.owner {
+  position: absolute;
+  left: 120px;
+  right: 120px;
+  bottom: 48px;
+  color: var(--foreground);
+  font-size: 24px;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: 500px minmax(0, 1fr);
+  gap: 64px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+}
+
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 20px;
+  font-size: 30px;
+}
+
+.menu-item.focused,
+.menu-item.open {
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 700;
+}
+
+.menu-value {
+  color: var(--foreground);
+}
+
+.menu-item.focused .menu-value,
+.menu-item.open .menu-value {
+  color: var(--background);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 56px;
+  border: 2px solid var(--selection);
+}
+
+.panel-title {
+  color: var(--foreground);
+}
+
+/* Settings' panel, down to the status bar, and a section longer than that
+   scrolls with the focus or a mouse's wheel. What's in it keeps its height
+   rather than squeezing to fit. */
+.settings-panel {
+  max-height: calc(var(--canvas-height, 1080px) - var(--bar) - 64px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.settings-panel > * {
+  flex-shrink: 0;
+}
+
+/* Settings → Look: every theme Omarchy has (ADR-048), two to a row, in a
+   list that scrolls with the focus or a mouse's wheel, with no scroll bar. */
+/* Two whole rows at a time, never part of one: a row is --look-row tall,
+   which a look sets with its buttons. The thumb beside the list says it
+   goes on, and how far down it is. */
+.look-scroll {
+  position: relative;
+}
+
+.look-list {
+  --look-row: 72px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-content: start;
+  max-height: calc(2 * var(--look-row) + 12px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.look-thumb {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -24px;
+  width: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.look-scroll.scrolls .look-thumb {
+  display: block;
+}
+
+.look-thumb span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 70%, transparent);
+}
+
+.look-item {
+  gap: 20px;
+  min-height: 72px;
+  padding: 0 20px;
+  font-size: 28px;
+}
+
+.look-item-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.look-swatch {
+  display: flex;
+  flex-shrink: 0;
+  border: 2px solid var(--muted);
+}
+
+.look-swatch span {
+  width: 14px;
+  height: 36px;
+}
+
+.panel-big {
+  font-size: 72px;
+  font-weight: 800;
+  letter-spacing: -3px;
+}
+
+.panel-note {
+  color: var(--foreground);
+}
+
+/* The provider's terms a key waits for (Q104). */
+.terms-row::before {
+  content: "· ";
+  color: var(--accent-ink, var(--accent));
+}
+
+.panel .button {
+  max-width: 640px;
+}
+
+.panel .button.wide {
+  max-width: 960px;
+}
+
+/* The TV's name can be 30 characters. It stays on its row's one line, clear
+   of the word before it, and one that doesn't fit ends in an ellipsis. */
+.panel [data-action="name"] {
+  gap: 32px;
+}
+
+.panel [data-action="name"] .button-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Toasts --------------------------------------------------------------- */
+
+#toasts {
+  position: fixed;
+  top: 40px;
+  right: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 20;
+}
+
+.toast {
+  width: 560px;
+  padding: 22px 26px;
+  background: var(--dark-background);
+  border: 2px solid var(--selection);
+  border-left: 6px solid var(--accent);
+  font-size: 28px;
+}
+
+.toast.ok {
+  border-left-color: var(--green);
+}
+
+.toast.fail {
+  border-left-color: var(--red);
+}
+
+/* A game still running behind home, and its Quit (ADR-031). */
+.tile-quit {
+  color: var(--red-ink, var(--red));
+}
+
+/* The background (ADR-012, ADR-048, S5.3): the theme's own or the photo
+   chosen, behind home only, dimmed with the theme's own colour so the tiles
+   read over it. */
+#backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+body:not(.on-home) #backdrop {
+  display: none;
+}
+
+.backdrop-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#backdrop:not(:empty)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--background) 62%, transparent);
+}
+
+body.with-backdrop.on-home {
+  background: var(--darker-background);
+}
+
+/* The ambient screen (ADR-012, ADR-031): the photos, one after another,
+   each with its credit, or the theme's pixel field. The clock drifts
+   slowly, so nothing stays in one place on the TV for long. */
+#ambient {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--darker-background);
+  z-index: 30;
+  overflow: hidden;
+}
+
+#ambient.on {
+  display: flex;
+}
+
+.ambient-pictures {
+  position: absolute;
+  inset: 0;
+}
+
+.ambient-pictures .pixel-field {
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+}
+
+.ambient-pictures .field-1 { fill: var(--lighter-background); }
+.ambient-pictures .field-2 { fill: color-mix(in srgb, var(--accent) 22%, var(--background)); }
+.ambient-pictures .field-3 { fill: color-mix(in srgb, var(--accent) 45%, var(--background)); }
+.ambient-pictures .field-4 { fill: var(--accent); }
+
+.ambient-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.ambient-picture.on {
+  opacity: 1;
+}
+
+.ambient-drift {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ambient-time {
+  font-size: 240px;
+  font-weight: 800;
+  letter-spacing: -10px;
+  line-height: 1;
+  color: var(--bright-foreground);
+}
+
+.ambient-day {
+  margin-top: 24px;
+  font-size: 48px;
+  color: var(--foreground);
+}
+
+/* Over a photo, the time is smaller and in a corner, and the credit in the
+   other, each on a dark band so it reads over any picture. */
+#ambient.photos {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+#ambient.photos .ambient-drift {
+  margin: 72px 96px;
+  padding: 18px 28px;
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--darker-background) 72%, transparent);
+}
+
+#ambient.photos .ambient-time {
+  font-size: 120px;
+  letter-spacing: -5px;
+}
+
+#ambient.photos .ambient-day {
+  margin-top: 8px;
+  font-size: 32px;
+}
+
+.ambient-credit {
+  position: absolute;
+  left: 96px;
+  bottom: 72px;
+  max-width: 1200px;
+  padding: 12px 20px;
+  font-size: 28px;
+  color: var(--bright-foreground);
+  background: color-mix(in srgb, var(--darker-background) 72%, transparent);
+}
+
+.ambient-credit:empty {
+  display: none;
+}
+
+/* Updates (ADR-025, boards 29 to 32). */
+.update-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 40px;
+}
+
+.update-row {
+  display: grid;
+  grid-template-columns: 220px auto auto auto;
+  justify-content: start;
+  gap: 24px;
+  align-items: baseline;
+}
+
+.update-name {
+  color: var(--foreground);
+  font-size: 30px;
+}
+
+.update-arrow {
+  color: var(--dark-foreground);
+}
+
+.update-next {
+  color: var(--green-ink, var(--green));
+  font-weight: 800;
+}
+
+.update-same {
+  color: var(--foreground);
+  font-size: 28px;
+}
+
+.panel-title.security {
+  color: var(--red-ink, var(--red));
+}
+
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 32px;
+}
+
+.notes b {
+  color: var(--green-ink, var(--green));
+}
+
+/* Install now, Tonight and Later, side by side (boards 29 and 30). */
+.update-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+
+.notes-choices {
+  margin-top: 48px;
+}
+
+.notes-choices .panel-note {
+  flex-basis: 100%;
+}
+
+#updating {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  z-index: 40;
+}
+
+#updating.on {
+  display: flex;
+}
+
+.updating-box {
+  width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.updating-title {
+  font-size: 72px;
+  font-weight: 800;
+  letter-spacing: -3px;
+}
+
+.updating-bar {
+  height: 28px;
+  border: 2px solid var(--selection);
+  overflow: hidden;
+}
+
+.updating-fill {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+}
+
+.updating-note {
+  color: var(--foreground);
+}
+
+.updating-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--foreground);
+}
+
+.updating-step b {
+  color: var(--green-ink, var(--green));
+  font-weight: 400;
+}
+
+.updating-step.now {
+  color: var(--bright-foreground);
+}
+
+.updating-step.now b {
+  color: var(--yellow-ink, var(--yellow));
+}
+
+/* Something's off after an update (board 33): what the check found, then Go
+   back or Keep. */
+.check-summary {
+  max-width: 1200px;
+  margin-bottom: 36px;
+  font-size: 32px;
+}
+
+.check-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 48px;
+  font-size: 30px;
+  color: var(--foreground);
+}
+
+.check-row b {
+  color: var(--green-ink, var(--green));
+  font-weight: 400;
+}
+
+.check-row.bad,
+.check-row.bad b {
+  color: var(--red-ink, var(--red));
+}
+
+.check-actions {
+  display: flex;
+  gap: 24px;
+}
+
+.check-actions .button {
+  max-width: 560px;
+}
+
+/* Settings → Power's questions (ADR-033), and Shut down's countdown. */
+.power-count {
+  margin: -12px 0 36px;
+  font-size: 160px;
+  line-height: 1;
+  color: var(--yellow-ink, var(--yellow));
+  font-variant-numeric: tabular-nums;
+}
+
+/* The adult PIN's pad (ADR-009, board 07), over the page: four boxes that
+   fill, and 1 to 9, 0 and delete. */
+#pin {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  z-index: 35;
+}
+
+#pin.on {
+  display: flex;
+}
+
+.pin-pad {
+  width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.pin-pad .headline {
+  margin: 0;
+  font-size: 72px;
+  letter-spacing: -3px;
+}
+
+.pin-boxes,
+.pin-keys {
+  width: 720px;
+  align-self: center;
+}
+
+.pin-message.bad {
+  color: var(--red-ink, var(--red));
+}
+
+.pin-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin: 16px 0;
+}
+
+.pin-box {
+  width: 76px;
+  height: 96px;
+  border: 3px solid var(--dark-foreground);
+}
+
+.pin-box.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pin-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92px;
+  background: var(--darker-background);
+  border: 3px solid var(--selection);
+  color: var(--bright-foreground);
+  font-size: 44px;
+  text-align: center;
+}
+
+.pin-key.focused {
+  border-color: var(--accent);
+}
+
+.pin-delete {
+  background: transparent;
+  border-color: transparent;
+  color: var(--foreground);
+}
+
+/* Profiles (ADR-009, board 06): the name's first letter on a colour from the
+   theme. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  color: var(--background);
+  font-weight: 800;
+  font-size: 30px;
+}
+
+.avatar.big {
+  width: 168px;
+  height: 168px;
+  font-size: 96px;
+}
+
+.avatar-blue { background: var(--blue); }
+.avatar-green { background: var(--green); }
+.avatar-magenta { background: var(--magenta); }
+.avatar-yellow { background: var(--yellow); }
+.avatar-cyan { background: var(--cyan); }
+.avatar-orange { background: var(--orange); }
+.avatar-red { background: var(--red); }
+
+.profile-row {
+  align-items: center;
+}
+
+.profile-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+}
+
+/* A find on your network: its address after its name, quieter. */
+.found-address {
+  color: var(--foreground);
+  font-weight: 400;
+}
+
+.profile-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 48px;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1100px;
+  margin: 48px 0 24px;
+}
+
+.profile-form .music-search {
+  margin: 0;
+}
+
+/* OrigaiTV's UI icons (glyphs.ts), beside the words they go with. */
+.glyph {
+  flex: none;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* Pairing a phone: the QR code on white, and the code to type instead. */
+.page.pair {
+  display: flex;
+  align-items: center;
+  gap: 96px;
+}
+
+.pair-qr {
+  flex: none;
+  width: 520px;
+  height: 520px;
+  background: #fff;
+  padding: 24px;
+}
+
+.pair-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.pair-text {
+  max-width: 900px;
+}
+
+.pair-code {
+  margin: 36px 0 12px;
+  font-size: 120px;
+  font-weight: 800;
+  letter-spacing: 18px;
+  color: var(--accent-ink, var(--accent));
+}
+
+/* --- Music (ADR-017) ---------------------------------------------------- */
+
+.hidden {
+  display: none !important;
+}
+
+.page.music {
+  overflow: hidden;
+}
+
+.album-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  background: var(--selection);
+  color: var(--foreground);
+  font-size: 32px;
+  font-weight: 800;
+  overflow: hidden;
+}
+
+.album-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-cover-big {
+  width: 168px;
+  height: 168px;
+  font-size: 56px;
+}
+
+.row .album-tile {
+  height: 240px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.album-title {
+  font-size: 30px;
+  font-weight: 800;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.album-artist {
+  color: var(--foreground);
+  font-size: 28px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 32px 0 0;
+  padding: 16px 24px;
+  background: var(--lighter-background);
+}
+
+.now-label {
+  color: var(--accent-ink, var(--accent));
+}
+
+.now-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.music-search {
+  display: block;
+  width: 100%;
+  margin: 32px 0 0;
+  min-height: 80px;
+  padding: 0 32px;
+  border: 2px solid var(--muted);
+  background: var(--background);
+  color: var(--bright-foreground);
+  font: inherit;
+  font-size: 32px;
+  outline: none;
+}
+
+.music-search::placeholder {
+  color: var(--dark-foreground);
+}
+
+.music-search.focused {
+  border-color: var(--accent);
+}
+
+.music-results {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+}
+
+.music-lists {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.music-results .button-value,
+.music-lists .button-value {
+  white-space: nowrap;
+}
+
+.album-page .button.primary {
+  margin: 32px 0 16px;
+}
+
+.album-page .details-head {
+  margin-top: 32px;
+}
+
+.sources ~ .button {
+  margin-top: 16px;
+}
+
+.tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sources {
+  display: grid;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.source {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 32px;
+  border: 2px solid var(--selection);
+}
+
+/* A share that isn't there: away, or root's reason, which wants doing. */
+.source .button-value.away {
+  color: var(--dark-foreground);
+}
+
+.source .button-value.problem {
+  color: var(--yellow-ink, var(--yellow));
+}
+
+.scan-progress:not(:empty) {
+  margin-top: 16px;
+  color: var(--dark-foreground);
+}
+
+/* The page has no scroll, so a share's address and password sit side by
+   side, as do the two buttons. */
+.share-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.share-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.sources ~ .hint {
+  margin-top: 8px;
+  color: var(--dark-foreground);
+}
+
+/* An album on a share that isn't there now. */
+.album-tile.away {
+  opacity: 0.5;
+}
+
+/* Music's tile on home: what's playing, and the albums played last. */
+.music-tile .tile-now .album-cover {
+  width: 150px;
+  height: 150px;
+}
+
+.size-l.music-tile .tile-now .album-cover {
+  width: 250px;
+  height: 250px;
+}
+
+.music-title {
+  font-size: 40px;
+  font-weight: 800;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.music-tile .entries .album-cover {
+  width: 120px;
+  height: 120px;
+}
+
+/* Page apps (ADR-043): each full screen in its own frame over home, above
+   the focus ring and under the toasts, the PIN pad and the ambient screen.
+   Only the one in front shows; the others wait behind home, paused. */
+#page-apps {
+  position: fixed;
+  inset: 0;
+  display: none;
+  z-index: 15;
+  background: var(--darker-background);
+}
+
+#page-apps.on {
+  display: block;
+}
+
+.page-app {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.page-app.on {
+  display: block;
+}
+
+.page-app-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--darker-background);
+}
+
+.page-app-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  color: var(--foreground);
+  background: var(--darker-background);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--base) var(--ease);
+}
+
+.page-app.loading .page-app-cover {
+  opacity: 1;
+}
+
+/* Your agent's builds (boards 10, 17 and 20): what was asked, how far it
+   is, and what it understood, on its own page. */
+.build-said {
+  margin: 0 0 24px;
+  font-size: 30px;
+}
+
+.build-value {
+  color: var(--bright-foreground);
+}
+
+.build-bar {
+  max-width: 1100px;
+  margin-bottom: 24px;
+}
+
+.build-steps {
+  margin-bottom: 36px;
+  font-size: 30px;
+}
+
+.updating-step.bad,
+.updating-step.bad b {
+  color: var(--red-ink, var(--red));
+}
+
+.build-wishes {
+  margin-top: 48px;
+}
+
+/* A plan's sign-in on a build's page: the CLI's link for the phone's camera. */
+.pair-qr.build-qr {
+  width: 360px;
+  height: 360px;
+  padding: 16px;
+}
+
+.pair-code.build-code {
+  margin: 0;
+  font-size: 80px;
+  letter-spacing: 12px;
+}
+
+/* Shared to the TV (ADR-050, S5.10). The notice, over the page, never over
+   what's playing: who sent what, with Open and Not now. It sits under the
+   focus ring, which shows on its buttons. */
+#notice {
+  position: fixed;
+  top: 40px;
+  right: 40px;
+  display: none;
+  z-index: 9;
+}
+
+#notice.on {
+  display: block;
+}
+
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 760px;
+  padding: 28px 32px;
+  background: var(--dark-background);
+  border: 2px solid var(--selection);
+  border-left: 6px solid var(--accent);
+}
+
+.notice-title {
+  font-size: 32px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+/* What was said to the TV (ADR-023): up to three to choose from, in the
+   notice's place and the same card, over home. */
+#said {
+  position: fixed;
+  top: 40px;
+  right: 40px;
+  display: none;
+  z-index: 9;
+}
+
+#said.on {
+  display: block;
+}
+
+.said-heard {
+  font-size: 28px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.said-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.said-choice {
+  text-align: left;
+}
+
+/* The listening bar (ADR-054): along the bottom, in the TV's safe area,
+   while someone talks to the TV from their phone. Three squares brighten
+   in turn while it listens or thinks; what came of it stands still. */
+#listening {
+  position: fixed;
+  left: 96px;
+  right: 96px;
+  bottom: 54px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 112px;
+  padding: 0 36px;
+  background: var(--dark-background);
+  border: 2px solid var(--accent);
+  z-index: 19;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--base) var(--ease);
+}
+
+#listening.on {
+  opacity: 1;
+}
+
+.listening-dots {
+  display: flex;
+  gap: 12px;
+  flex: none;
+}
+
+.listening-dots span {
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  opacity: 0.35;
+  animation: listening-dot 1600ms ease-in-out infinite;
+}
+
+.listening-dots span:nth-child(2) { animation-delay: 320ms; }
+.listening-dots span:nth-child(3) { animation-delay: 640ms; }
+
+#listening[data-state="said"] .listening-dots {
+  display: none;
+}
+
+@keyframes listening-dot {
+  0%, 60%, 100% { opacity: 0.35; }
+  30% { opacity: 1; }
+}
+
+.listening-words {
+  flex: 1;
+  min-width: 0;
+  font-size: 36px;
+  color: var(--bright-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* "thinking", once the sentence is sent. */
+.listening-says {
+  flex: none;
+  font-size: 28px;
+  color: var(--accent);
+}
+
+:root.reduce-motion .listening-dots span {
+  animation: none;
+  opacity: 1;
+}
+
+.notice-buttons,
+.shared-buttons {
+  display: flex;
+  gap: 24px;
+}
+
+/* A shared photo or video, full screen, under the focus ring and over
+   everything else the page has. */
+.shared-full {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--darker-background);
+}
+
+.shared-picture,
+.shared-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.shared-bar {
+  position: absolute;
+  left: 96px;
+  right: 96px;
+  bottom: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 24px 32px;
+  background: var(--dark-background);
+  border: 2px solid var(--selection);
+  font-size: 28px;
+}
+
+.shared-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The player's line shows while it's paused, or for a moment after a jump. */
+.shared-player {
+  opacity: 0;
+  transition: opacity var(--base) var(--ease);
+}
+
+.shared-player.shown {
+  opacity: 1;
+}
+
+.shared-time,
+.shared-state {
+  flex: none;
+  color: var(--accent-ink, var(--accent));
+}
+
+.shared-url {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+
+/* A share's tile in Apps → Shared: the photo itself, or what kind it is. */
+.tile-shared .tile-top {
+  overflow: hidden;
+}
+
+.tile-shared-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile-shared-kind {
+  color: var(--accent-ink, var(--accent));
+}
+
+/* Apps, down to the status bar, scrolls with the focus when it's longer. */
+.apps-page {
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-bottom: 64px;
+}
+
+/* The country picker (ADR-055): setup's country step and Settings → country.
+   A field the phone's keyboard types into, and eight countries, two by four. */
+.country-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+  margin-top: 32px;
+}
+
+.country-picker .music-search {
+  margin: 0;
+}
+
+.country-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.country-list .button-value {
+  white-space: nowrap;
+}
+
+/* --- Pages the looks add (ADR-063, D2) ------------------------------------
+   Weather's and New this week's own pages, drawn here in Terminal's style.
+   Each look's look.css restyles them like the rest. */
+
+.page-line {
+  margin: 12px 0 0;
+  color: var(--foreground);
+  font-size: 29px;
+}
+
+.forecast-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 120px;
+  overflow: hidden;
+}
+
+.forecast-day {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+  min-height: 300px;
+  padding: 28px;
+  border: 2px solid var(--selection);
+  background: var(--background);
+}
+
+.forecast-name {
+  color: var(--foreground);
+}
+
+.forecast-temps {
+  display: flex;
+  gap: 16px;
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.forecast-low {
+  color: var(--foreground);
+}
+
+.line-icon {
+  display: block;
+  flex: none;
+}
+
+.line-cloudy,
+.line-fog,
+.line-wind {
+  color: var(--cyan-ink, var(--cyan));
+}
+
+.line-clear,
+.line-partly-cloudy {
+  color: var(--yellow-ink, var(--yellow));
+}
+
+.line-rain,
+.line-heavy-rain,
+.line-snow,
+.line-thunderstorm {
+  color: var(--blue-ink, var(--blue));
+}
+
+.line-clear-night {
+  color: var(--bright-foreground);
+}
+
+.poster-row {
+  display: flex;
+  gap: 24px;
+  margin-top: 96px;
+  overflow: hidden;
+}
+
+.poster-card {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 10px;
+  width: 224px;
+  padding: 14px;
+  border: 2px solid var(--selection);
+  background: var(--background);
+}
+
+.poster-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: var(--selection);
+}
+
+.poster-title {
+  font-weight: 800;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.poster-caption {
+  color: var(--foreground);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.poster-row > .button {
+  align-self: flex-start;
+}
+
+/* A look's preview (ADR-063): home itself in a frame, scaled to a card, for
+   Settings → Themes and backgrounds and setup's look step. In Settings the
+   three cards share the panel's width, three across at every size. */
+.look-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* The focus ring is drawn on the card's own edge, so the card's padding is
+   the room between the ring and the preview and its name. */
+.look-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 16px 18px;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+.look-frame {
+  position: relative;
+  display: block;
+  box-sizing: content-box;
+  width: var(--preview-width, 300px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 3px solid var(--selection);
+  background: var(--background);
+}
+
+.look-frame.fill {
+  width: auto;
+}
+
+.look-frame-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--preview-scale, 0.15625));
+  pointer-events: none;
+}
+
+.look-card-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 800;
+}
+
+/* The look in use: a small mark after its name, in Settings and in setup.
+   The focus ring stays the only ring. */
+.look-card.picked .look-card-name::after {
+  content: "";
+  flex: none;
+  width: 0.36em;
+  height: 0.36em;
+  background: var(--accent);
+}
+
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 80px;
+  padding: 0 32px;
+  color: var(--bright-foreground);
+  font-size: 32px;
+}
+
+/* The Ask box (ADR-068, D5): why nothing happened stands out, such as a
+   child's "ask a grown-up to make apps", or where to set up an AI. */
+.ask-said.ask-no {
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+/* Settings → Themes and backgrounds: the theme's own pictures, each its own
+   card, the one Omarchy shows in the accent. */
+.theme-pictures {
+  display: flex;
+  gap: 16px;
+  margin: 0 -8px;
+  padding: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.theme-picture {
+  flex: none;
+  padding: 0;
+  border: 3px solid var(--selection);
+  background: none;
+  line-height: 0;
+}
+
+.theme-picture.picked {
+  border-color: var(--accent);
+}
+
+.theme-picture img {
+  width: 192px;
+  height: 108px;
+  object-fit: cover;
+}
+
+/* Something that's loading says so (loading.ts): three blocks that light up
+   one after another, in a tile's corner while its content is on the way and
+   on a page where its list will be. It shows after a moment, so what's
+   there at once never flickers. Each look draws the blocks its own way. */
+.loading-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.loading-mark i {
+  width: 0.5em;
+  height: 0.5em;
+  background: var(--accent);
+}
+
+.tile > .loading-mark {
+  position: absolute;
+  right: 28px;
+  bottom: 28px;
+}
+
+/* On a page, where its list will be, it's drawn larger. */
+.forecast-week > .loading-mark,
+.poster-row > .loading-mark {
+  font-size: 44px;
+}
+
+/* --- Editing home in Glass and Cinema (looks/row-edit.ts) ---------------- */
+
+.row-edit {
+  position: absolute;
+  inset: 0;
+}
+
+/* The bar says what editing is, even with no app focused. */
+.row-edit .bar-hint.edit-hint {
+  display: block;
+}
+
+/* The app OK picked up: lifted clear of its row, in the accent. */
+.row-edit .tile.held {
+  border: 4px solid var(--accent);
+  translate: 0 -14px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+  z-index: 2;
+}
+
+/* --- Fit to screen (ADR-103, launcher/fit.ts) ---------------------------- */
+
+/* Four corner marks where the margin puts the edge of what apps fill:
+   --mark-x and --mark-y in from the screen's edges. A TV that crops the
+   picture cuts them off, until the picture is made smaller. */
+.fit-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.fit-mark {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border: 0 solid var(--accent);
+}
+
+.fit-mark.top-left {
+  left: var(--mark-x);
+  top: var(--mark-y);
+  border-left-width: 10px;
+  border-top-width: 10px;
+}
+
+.fit-mark.top-right {
+  right: var(--mark-x);
+  top: var(--mark-y);
+  border-right-width: 10px;
+  border-top-width: 10px;
+}
+
+.fit-mark.bottom-left {
+  left: var(--mark-x);
+  bottom: var(--mark-y);
+  border-left-width: 10px;
+  border-bottom-width: 10px;
+}
+
+.fit-mark.bottom-right {
+  right: var(--mark-x);
+  bottom: var(--mark-y);
+  border-right-width: 10px;
+  border-bottom-width: 10px;
+}
+
+/* The page sits well inside the marks, at any margin up to the most. */
+.page.fit {
+  inset: 0;
+  padding: 240px 280px 0;
+}
+
+.fit-tip {
+  max-width: 1100px;
+  margin-top: 8px;
+}
+
+.fit-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 56px;
+}
+
+.fit-controls .button {
+  min-width: 640px;
+}
+
+/* Left and right change the picture's size: a mark each side of it, faint
+   at the end it can't go past. */
+.fit-size .fit-value::before {
+  content: "\2039\00a0\00a0";
+}
+
+.fit-size .fit-value::after {
+  content: "\00a0\00a0\203A";
+}
+
+.fit-size.smallest .fit-value::before,
+.fit-size.biggest .fit-value::after {
+  opacity: 0.25;
+}

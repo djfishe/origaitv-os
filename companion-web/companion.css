@@ -1,0 +1,787 @@
+/* OrigaiTV's phone companion, in the Terminal look (ADR-014, boards 03, 07 and
+   11): JetBrains Mono, sharp blocks and the Omarchy theme's colours, which
+   /api/theme.css puts over these Tokyo Night ones. Sized for a phone, 390 px
+   wide, with thumbs in mind. */
+
+:root {
+  --background: #1a1b26;
+  --darker-background: #16161e;
+  --foreground: #a9b1d6;
+  --bright-foreground: #c0caf5;
+  --dark-foreground: #565f89;
+  --accent: #7aa2f7;
+  --selection: #292e42;
+  --muted: #3b4261;
+  --red: #f7768e;
+  --yellow: #e0af68;
+  --orange: #eb927b;
+  --green: #9ece6a;
+  --cyan: #449dab;
+  --blue: #7aa2f7;
+  --magenta: #ad8ee6;
+  --font: "JetBrains Mono NF", "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--background);
+  color: var(--bright-foreground);
+  font-family: var(--font);
+  -webkit-text-size-adjust: 100%;
+  /* No double-tap zoom, so quick taps each count (ADR-037). */
+  touch-action: manipulation;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Every press shows, even a quick tap (feel.ts). */
+button.pressed {
+  border-color: var(--accent);
+  transform: scale(0.97);
+  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: max(40px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.prompt {
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.prompt b {
+  color: var(--green);
+  font-weight: 400;
+}
+
+h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.note,
+.label {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.field {
+  width: 100%;
+  height: 56px;
+  padding: 0 14px;
+  background: var(--darker-background);
+  border: 2px solid var(--muted);
+  color: var(--bright-foreground);
+  font: inherit;
+  font-size: 20px;
+  border-radius: 0;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.field.code {
+  font-size: 28px;
+  letter-spacing: 8px;
+  text-transform: uppercase;
+}
+
+.button {
+  height: 56px;
+  border: 2px solid var(--muted);
+  background: transparent;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--background);
+}
+
+/* Who's watching on top, and the three tabs in a row of their own under it. */
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--background);
+  font-weight: 800;
+}
+
+.avatar-blue { background: var(--blue); }
+.avatar-green { background: var(--green); }
+.avatar-magenta { background: var(--magenta); }
+.avatar-yellow { background: var(--yellow); }
+.avatar-cyan { background: var(--cyan); }
+.avatar-orange { background: var(--orange); }
+.avatar-red { background: var(--red); }
+
+.tabs {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 2px solid var(--selection);
+}
+
+.tab {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.tab.on {
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.remote,
+.typing {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Ask your TV (ADR-023): the box, and what the TV made of the last one. */
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.say-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.say-row .button {
+  padding: 0 18px;
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--selection);
+  border-left: 6px solid var(--accent);
+}
+
+.said.bad {
+  border-left-color: var(--red);
+}
+
+.said-heard,
+.said-say {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.said-heard {
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.said-say {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--bright-foreground);
+}
+
+.said-choice {
+  text-align: left;
+  padding: 0 14px;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.pad-key {
+  height: 88px;
+  background: var(--darker-background);
+  border: 2px solid var(--selection);
+  font-size: 26px;
+}
+
+.pad-key:active {
+  border-color: var(--accent);
+  transform: scale(0.97);
+}
+
+.pad-key.ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.pad-key.wide {
+  flex: 1;
+  height: 64px;
+  font-size: 17px;
+}
+
+/* Playback: play or pause and next, big. */
+.pad-key.big {
+  flex: 1;
+  height: 120px;
+}
+
+.row.play {
+  margin-top: 24px;
+}
+
+/* Omarchy's desktop: drag to move, tap to click. */
+.trackpad {
+  height: 360px;
+  margin-top: 8px;
+  background: var(--darker-background);
+  border: 2px solid var(--selection);
+  touch-action: none;
+}
+
+.feel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--selection);
+  background: transparent;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.feel-value {
+  color: var(--green);
+}
+
+.pin-key.pin-ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+#toast {
+  position: fixed;
+  left: 22px;
+  right: 22px;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  padding: 14px 16px;
+  background: var(--darker-background);
+  border-left: 4px solid var(--red);
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+#toast.on {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-key:active { transform: none; }
+  button.pressed { transform: none; }
+}
+
+/* --- Who's watching, banners, the PIN pad, arrange home, updates ---------- */
+
+button.who {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.avatar.big {
+  width: 64px;
+  height: 64px;
+  font-size: 32px;
+}
+
+.banner {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.viewer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 0 14px;
+  border: 2px solid var(--selection);
+  background: var(--darker-background);
+  font-size: 17px;
+  text-align: left;
+}
+
+.viewer.on {
+  border-color: var(--accent);
+}
+
+.viewer-role {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--green);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--background);
+  overflow: auto;
+  z-index: 10;
+}
+
+.note.bad {
+  color: var(--red);
+}
+
+.pin-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.pin-box {
+  width: 44px;
+  height: 56px;
+  border: 2px solid var(--dark-foreground);
+}
+
+.pin-box.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pin-key {
+  height: 70px;
+  background: var(--darker-background);
+  border: 2px solid var(--selection);
+  font-size: 26px;
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 64px);
+  gap: 6px;
+}
+
+/* Glass and Cinema's home as rows of six, as the TV draws them (ADR-103). */
+.mini-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mini-rows {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 52px;
+  gap: 6px;
+}
+
+/* Glass's top row, in a panel of its own as on the TV. */
+.mini-rows.mini-pinned {
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.mini-rows .mini-tile {
+  padding: 4px;
+  font-size: 11px;
+}
+
+.mini-tile,
+.mini-empty {
+  min-width: 0;
+  padding: 6px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-tile {
+  background: var(--darker-background);
+  border: 2px solid var(--selection);
+}
+
+.mini-tile.picked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 800;
+}
+
+.mini-empty {
+  border: 2px dashed var(--muted);
+  background: transparent;
+  color: var(--dark-foreground);
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sizes .label {
+  flex-basis: 100%;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid var(--selection);
+  background: transparent;
+  font-size: 13px;
+}
+
+.chip.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chip:disabled {
+  color: var(--dark-foreground);
+}
+
+/* "Make X?"'s model row: the provider's list, one ticked (ADR-103). */
+.ask-models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.ask-models .r2-label {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Under the list: a model that can cost extra on a plan says so. */
+.ask-models .ask-model-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.notes b {
+  color: var(--green);
+}
+
+#toast.ok {
+  border-left-color: var(--green);
+}
+
+/* OrigaiTV's UI icons (launcher/glyphs.ts), beside the words they go with. */
+.glyph {
+  flex: none;
+}
+
+.pad-key,
+.button,
+.tab,
+.chip,
+.banner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.banner {
+  justify-content: flex-start;
+}
+
+.note.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pair-icons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--accent);
+}
+
+/* --- The setup hotspot's page (companion-web/setup.ts) -------------------- */
+
+.network-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.network .glyph-wifi {
+  color: var(--accent);
+}
+
+.network .glyph-lock {
+  color: var(--dark-foreground);
+}
+
+h1.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--bright-foreground);
+}
+
+h1.with-icon .glyph {
+  color: var(--accent);
+}
+
+/* Setup's AI step on the phone (ADR-023, board 05): the provider's terms,
+   then the key. */
+.ask {
+  gap: 20px;
+}
+
+.terms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.terms a,
+.link {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.key-row {
+  display: flex;
+  gap: 8px;
+}
+
+.key-row .field {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.limits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 2px solid var(--selection);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+.limits b {
+  color: var(--yellow);
+}
+
+/* Share → TV (S5.3): a photo for the TV's background. */
+.photo-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.photo-page h1 {
+  margin: 0;
+  font-size: 40px;
+}
+
+.photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.photo-preview {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  background: var(--dark-background);
+}
+
+.photo-preview.hidden {
+  display: none;
+}
+
+/* Your agent's builds (ADR-043, ADR-046, board 18): the app or the plan to
+   approve, its screenshot, and what it may do. */
+.build-approve {
+  gap: 16px;
+}
+
+.build-shot {
+  width: 100%;
+  border: 2px solid var(--selection);
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--foreground);
+}
+
+.checks b,
+.ok-line b {
+  color: var(--green);
+  font-weight: 400;
+}
+
+.plan-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--foreground);
+}
+
+.build-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A plan's sign-in (ADR-040): the code to enter on the provider's page, or
+   the field for the one it gives. */
+.plan-code {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+
+.plan-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.build-approve a.button {
+  text-decoration: none;
+}
+
+/* Share to the TV (ADR-050, S5.10): a link, a photo or a video, each with
+   its own button to send it. */
+.share-page h2 {
+  margin: 12px 0 0;
+  font-size: 22px;
+  color: var(--accent);
+}
+
+.note.hidden {
+  display: none;
+}
+
+/* A button with nothing to do yet, such as send before anything's picked. */
+.button:disabled {
+  opacity: 0.45;
+}
